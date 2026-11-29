@@ -1,0 +1,533 @@
+local PUSL = loadstring(game:HttpGet("https://secure.pandauth.com/pv4/lib"))()
+if not PUSL or type(PUSL.configure) ~= "function" then
+    return warn("[Panda] Library failed to initialize.")
+end
+
+PUSL.configure({
+    serviceId = "dliscript",
+})
+
+local key = "USER_KEY_HERE" -- replace with your own key input
+local result = PUSL.validate(key)
+
+if not result.success then
+    warn("[Panda] Get a key: " .. PUSL.getKeyUrl())
+    return
+end
+
+print("[Panda] Authenticated. Premium:", result.isPremium)
+
+if not game:IsLoaded() then game.Loaded:Wait() end 
+task.wait(0.3)
+
+local P = game:GetService("Players")
+local R = game:GetService("RunService")
+local VU = game:GetService("VirtualUser")
+local lp = P.LocalPlayer 
+local PG = lp:WaitForChild("PlayerGui")
+
+local GUI_NAME = "DLIScript"
+local defaultMaxZoom = lp.CameraMaxZoomDistance
+local defaultMinZoom = lp.CameraMinZoomDistance
+
+-- Palet Dark Mode Simple & Elegant (Matte Charcoal + Soft Gold Accent)
+local THEME = {
+    BgMain      = Color3.fromRGB(17, 18, 21),
+    BgHeader    = Color3.fromRGB(23, 25, 29),
+    BgRow       = Color3.fromRGB(26, 28, 33),
+    BgInput     = Color3.fromRGB(14, 15, 18),
+    BgPillOff   = Color3.fromRGB(38, 41, 48),
+    BgPillOn    = Color3.fromRGB(212, 175, 55),
+    BgMini      = Color3.fromRGB(20, 22, 26),
+    Border      = Color3.fromRGB(64, 68, 78),
+    AccentGold  = Color3.fromRGB(218, 184, 92),
+    TextPrimary = Color3.fromRGB(242, 243, 245),
+    TextMuted   = Color3.fromRGB(168, 172, 182),
+    TextDark    = Color3.fromRGB(18, 19, 22),
+    Danger      = Color3.fromRGB(185, 68, 68),
+    Success     = Color3.fromRGB(72, 168, 112),
+    Warning     = Color3.fromRGB(204, 138, 52),
+}
+
+local function getGuiParent()
+    local existingPg = PG:FindFirstChild(GUI_NAME)
+    if existingPg then existingPg:Destroy() end
+
+    local ok, cg = pcall(function() return game:GetService("CoreGui") end)
+    if ok and cg then
+        local canUseCore = pcall(function()
+            local existing = cg:FindFirstChild(GUI_NAME)
+            if existing then existing:Destroy() end
+            local probe = Instance.new("ScreenGui")
+            probe.Name = "DLIScript_Probe"
+            probe.Parent = cg
+            probe:Destroy()
+        end)
+        if canUseCore then
+            return cg
+        end
+    end
+    return PG
+end
+
+local S = Instance.new("ScreenGui")
+S.Name = GUI_NAME
+S.ResetOnSpawn = false
+S.DisplayOrder = 999
+S.Enabled = true
+pcall(function() S.IgnoreGuiInset = false end)
+S.Parent = getGuiParent()
+
+local function New(cls, prt, props)
+    local inst = Instance.new(cls)
+    for k, v in pairs(props) do
+        pcall(function() inst[k] = v end)
+    end
+    if prt then
+        inst.Parent = prt
+    end
+    return inst
+end
+
+local M = New("Frame", S, {
+    BackgroundColor3 = THEME.BgMain,
+    Position = UDim2.new(0.5, -140, 0.5, -167),
+    Size = UDim2.new(0, 280, 0, 335),
+    Active = true,
+    Draggable = true,
+    ZIndex = 2
+})
+New("UICorner", M, {CornerRadius = UDim.new(0, 10)})
+New("UIStroke", M, {Thickness = 1.2, Color = THEME.Border, ApplyStrokeMode = "Border"})
+
+local H = New("Frame", M, {
+    Size = UDim2.new(1, 0, 0, 34),
+    BackgroundColor3 = THEME.BgHeader,
+    BorderSizePixel = 0,
+    ZIndex = 3
+})
+New("UICorner", H, {CornerRadius = UDim.new(0, 10)})
+
+New("Frame", H, {
+    Size = UDim2.new(1, 0, 0, 1),
+    Position = UDim2.new(0, 0, 1, -1),
+    BackgroundColor3 = THEME.Border,
+    BackgroundTransparency = 0.4,
+    BorderSizePixel = 0,
+    ZIndex = 4
+})
+
+local T = New("TextLabel", H, {
+    Size = UDim2.new(0, 110, 1, 0),
+    Position = UDim2.new(0, 12, 0, 0),
+    Text = "DLISCRIPT",
+    TextColor3 = THEME.AccentGold,
+    Font = Enum.Font.GothamBold,
+    TextSize = 11,
+    BackgroundTransparency = 1,
+    TextXAlignment = Enum.TextXAlignment.Left,
+    ZIndex = 4
+})
+
+local X = New("TextButton", H, {
+    Size = UDim2.new(0, 18, 0, 18),
+    Position = UDim2.new(1, -24, 0, 8),
+    BackgroundColor3 = THEME.Danger,
+    Text = "✕",
+    TextColor3 = THEME.TextPrimary,
+    Font = Enum.Font.GothamBold,
+    TextSize = 11,
+    ZIndex = 5
+})
+New("UICorner", X, {CornerRadius = UDim.new(0, 5)})
+X.MouseButton1Click:Connect(function()
+    pcall(function()
+        lp.CameraMaxZoomDistance = defaultMaxZoom
+        lp.CameraMinZoomDistance = defaultMinZoom
+    end)
+    S:Destroy()
+end)
+
+local MinBtn = New("TextButton", H, {
+    Size = UDim2.new(0, 18, 0, 18),
+    Position = UDim2.new(1, -46, 0, 8),
+    BackgroundColor3 = THEME.BgPillOff,
+    Text = "—",
+    TextColor3 = THEME.TextPrimary,
+    Font = Enum.Font.GothamBold,
+    TextSize = 11,
+    ZIndex = 5
+})
+New("UICorner", MinBtn, {CornerRadius = UDim.new(0, 5)})
+
+local Ct = New("Frame", M, {
+    Size = UDim2.new(1, 0, 1, -34),
+    Position = UDim2.new(0, 0, 0, 34),
+    BackgroundTransparency = 1,
+    ZIndex = 3
+})
+
+local isMinimized = false
+MinBtn.MouseButton1Click:Connect(function()
+    isMinimized = not isMinimized
+    Ct.Visible = not isMinimized
+    M.Size = isMinimized and UDim2.new(0, 156, 0, 34) or UDim2.new(0, 280, 0, 335)
+    MinBtn.Text = isMinimized and "+" or "—"
+end)
+
+local function setToggleVisual(btn, isOn)
+    if isOn then
+        btn.Text = "ON"
+        btn.BackgroundColor3 = THEME.BgPillOn
+        btn.TextColor3 = THEME.TextDark
+    else
+        btn.Text = "OFF"
+        btn.BackgroundColor3 = THEME.BgPillOff
+        btn.TextColor3 = THEME.TextPrimary
+    end
+end
+
+local function makeRow(name, y)
+    local r = New("Frame", Ct, {
+        Size = UDim2.new(1, -16, 0, 30),
+        Position = UDim2.new(0, 8, 0, y),
+        BackgroundColor3 = THEME.BgRow,
+        ZIndex = 4
+    })
+    New("UICorner", r, {CornerRadius = UDim.new(0, 6)})
+    New("UIStroke", r, {Thickness = 1, Color = THEME.Border, Transparency = 0.55})
+    
+    New("TextLabel", r, {
+        Size = UDim2.new(0.4, 0, 1, 0),
+        Position = UDim2.new(0, 9, 0, 0),
+        Text = name,
+        TextColor3 = THEME.TextPrimary,
+        Font = Enum.Font.GothamMedium,
+        BackgroundTransparency = 1,
+        TextXAlignment = Enum.TextXAlignment.Left,
+        TextSize = 10,
+        ZIndex = 5
+    })
+    
+    local b = New("TextButton", r, {
+        Size = UDim2.new(0, 46, 0, 18),
+        Position = UDim2.new(1, -53, 0.5, -9),
+        BackgroundColor3 = THEME.BgPillOff,
+        Text = "OFF",
+        TextColor3 = THEME.TextPrimary,
+        Font = Enum.Font.GothamBold,
+        TextSize = 8,
+        ZIndex = 5
+    })
+    New("UICorner", b, {CornerRadius = UDim.new(0, 9)})
+    return r, b
+end
+
+local cActive, sActive, afkActive, zActive = false, false, false, false
+local climbLevel = 5 -- Default level (1-10)
+
+-- Baris 1: Climb Boost (Posisi Y: 5)
+local cRow, cBtn = makeRow("Climb Boost", 5)
+
+local decBtn = New("TextButton", cRow, {
+    Size = UDim2.new(0, 16, 0, 18),
+    Position = UDim2.new(1, -113, 0.5, -9),
+    BackgroundColor3 = THEME.BgPillOff,
+    Text = "-",
+    TextColor3 = THEME.TextPrimary,
+    Font = Enum.Font.GothamBold,
+    TextSize = 10,
+    ZIndex = 5
+})
+New("UICorner", decBtn, {CornerRadius = UDim.new(0, 4)})
+
+local lvlLabel = New("TextLabel", cRow, {
+    Size = UDim2.new(0, 30, 0, 18),
+    Position = UDim2.new(1, -95, 0.5, -9),
+    BackgroundTransparency = 1,
+    Text = "Lv." .. climbLevel,
+    TextColor3 = THEME.AccentGold,
+    Font = Enum.Font.GothamBold,
+    TextSize = 9,
+    TextXAlignment = Enum.TextXAlignment.Center,
+    ZIndex = 5
+})
+
+local incBtn = New("TextButton", cRow, {
+    Size = UDim2.new(0, 16, 0, 18),
+    Position = UDim2.new(1, -63, 0.5, -9),
+    BackgroundColor3 = THEME.BgPillOff,
+    Text = "+",
+    TextColor3 = THEME.TextPrimary,
+    Font = Enum.Font.GothamBold,
+    TextSize = 10,
+    ZIndex = 5
+})
+New("UICorner", incBtn, {CornerRadius = UDim.new(0, 4)})
+
+decBtn.MouseButton1Click:Connect(function()
+    if climbLevel > 1 then
+        climbLevel = climbLevel - 1
+        lvlLabel.Text = "Lv." .. climbLevel
+    end
+end)
+
+incBtn.MouseButton1Click:Connect(function()
+    if climbLevel < 10 then
+        climbLevel = climbLevel + 1
+        lvlLabel.Text = "Lv." .. climbLevel
+    end
+end)
+
+cBtn.MouseButton1Click:Connect(function()
+    cActive = not cActive
+    setToggleVisual(cBtn, cActive)
+end)
+
+-- Baris 2: Auto Souvenir (Posisi Y: 39)
+local _, sBtn = makeRow("Auto Souvenir", 39)
+sBtn.MouseButton1Click:Connect(function()
+    sActive = not sActive
+    setToggleVisual(sBtn, sActive)
+end)
+
+-- Baris 3: Anti AFK (Posisi Y: 73)
+local _, afkBtn = makeRow("Anti AFK", 73)
+afkBtn.MouseButton1Click:Connect(function()
+    afkActive = not afkActive
+    setToggleVisual(afkBtn, afkActive)
+end)
+
+-- Baris 4: Unlimited Zoom (Posisi Y: 107)
+local _, zBtn = makeRow("Unlim Zoom", 107)
+zBtn.MouseButton1Click:Connect(function()
+    zActive = not zActive
+    setToggleVisual(zBtn, zActive)
+    pcall(function()
+        if zActive then
+            lp.CameraMaxZoomDistance = math.huge
+            lp.CameraMinZoomDistance = 0.5
+        else
+            lp.CameraMaxZoomDistance = defaultMaxZoom
+            lp.CameraMinZoomDistance = defaultMinZoom
+        end
+    end)
+end)
+
+-- Baris 5: Info Mode Mass Redeemer (Posisi Y: 141)
+local rInfo = New("Frame", Ct, {
+    Size = UDim2.new(1, -16, 0, 28),
+    Position = UDim2.new(0, 8, 0, 141),
+    BackgroundColor3 = THEME.BgRow,
+    ZIndex = 4
+})
+New("UICorner", rInfo, {CornerRadius = UDim.new(0, 6)})
+New("UIStroke", rInfo, {Thickness = 1, Color = THEME.Border, Transparency = 0.55})
+
+New("TextLabel", rInfo, {
+    Size = UDim2.new(1, -18, 1, 0),
+    Position = UDim2.new(0, 9, 0, 0),
+    Text = "Mode: Mass Redeemer (Enter Support)",
+    TextColor3 = THEME.TextMuted,
+    Font = Enum.Font.GothamMedium,
+    BackgroundTransparency = 1,
+    TextXAlignment = Enum.TextXAlignment.Left,
+    TextSize = 9,
+    ZIndex = 5
+})
+
+-- Baris 6: Mass Code Redeemer / Kotak Kode (Posisi Y: 174)
+local rc = New("Frame", Ct, {
+    Size = UDim2.new(1, -16, 0, 118),
+    Position = UDim2.new(0, 8, 0, 174),
+    BackgroundColor3 = THEME.BgRow,
+    ZIndex = 4
+})
+New("UICorner", rc, {CornerRadius = UDim.new(0, 6)})
+New("UIStroke", rc, {Thickness = 1, Color = THEME.Border, Transparency = 0.55})
+
+local cb = New("TextBox", rc, {
+    Size = UDim2.new(1, -14, 0, 74),
+    Position = UDim2.new(0, 7, 0, 7),
+    BackgroundColor3 = THEME.BgInput,
+    Text = "",
+    MultiLine = true,
+    ClearTextOnFocus = false,
+    PlaceholderText = "Masukkan banyak kode...\n(Gunakan ENTER / Baris Baru per kode)",
+    PlaceholderColor3 = THEME.TextMuted,
+    TextColor3 = THEME.TextPrimary,
+    Font = Enum.Font.Gotham,
+    TextSize = 9,
+    TextXAlignment = Enum.TextXAlignment.Left,
+    TextYAlignment = Enum.TextYAlignment.Top,
+    ZIndex = 5
+})
+New("UICorner", cb, {CornerRadius = UDim.new(0, 5)})
+New("UIStroke", cb, {Thickness = 1, Color = THEME.Border, Transparency = 0.6})
+
+local rb = New("TextButton", rc, {
+    Size = UDim2.new(1, -14, 0, 24),
+    Position = UDim2.new(0, 7, 1, -31),
+    BackgroundColor3 = THEME.BgPillOn,
+    Text = "REDEEM ALL CODES",
+    TextColor3 = THEME.TextDark,
+    Font = Enum.Font.GothamBold,
+    TextSize = 9,
+    ZIndex = 5
+})
+New("UICorner", rb, {CornerRadius = UDim.new(0, 5)})
+
+rb.MouseButton1Click:Connect(function()
+    local t = cb.Text
+    if t == "" or t == " " then return end
+    
+    local codes = {}
+    for line in t:gmatch("[^\r\n]+") do
+        local cleanCode = line:match("^%s*(.-)%s*$")
+        if cleanCode ~= "" then
+            table.insert(codes, cleanCode)
+        end
+    end
+    
+    if #codes == 0 then return end
+    
+    task.spawn(function()
+        rb.Text = "CLAIMING (" .. #codes .. " CODES)..."
+        rb.BackgroundColor3 = THEME.Warning
+        rb.TextColor3 = THEME.TextPrimary
+        
+        for _, code in ipairs(codes) do
+            pcall(function()
+                for _, d in ipairs(game:GetDescendants()) do
+                    if d:IsA("RemoteEvent") or d:IsA("RemoteFunction") then
+                        local n = d.Name:lower()
+                        if n:find("code") or n:find("redeem") or n:find("promo") then
+                            if d:IsA("RemoteEvent") then 
+                                d:FireServer(code) 
+                            else 
+                                d:InvokeServer(code) 
+                            end
+                        end
+                    end
+                end
+            end)
+            task.wait(0.25)
+        end
+        
+        rb.Text = "DONE!"
+        rb.BackgroundColor3 = THEME.Success
+        rb.TextColor3 = THEME.TextPrimary
+        task.wait(1.5)
+        rb.Text = "REDEEM ALL CODES"
+        rb.BackgroundColor3 = THEME.BgPillOn
+        rb.TextColor3 = THEME.TextDark
+    end)
+end)
+
+-- Climb Boost Loop (Hyper velocity + CFrame boost saat memanjat Level 1-10)
+R.Stepped:Connect(function(dt)
+    pcall(function()
+        local ch = lp.Character
+        local rt = ch and (ch:FindFirstChild("HumanoidRootPart") or ch:FindFirstChild("MeshRootPart") or ch.PrimaryPart)
+        local hm = ch and ch:FindFirstChildOfClass("Humanoid")
+        if rt and hm and cActive and hm:GetState() == Enum.HumanoidStateType.Climbing then
+            local currentVel = rt.AssemblyLinearVelocity
+            local totalSpeed = currentVel.Magnitude
+
+            local scaleMultiplier = 3.2 + (climbLevel * 2.4)
+            local targetSpeed = math.max(totalSpeed * scaleMultiplier, climbLevel * 55)
+
+            local nextY = (currentVel.Y >= -2)
+                and math.max(currentVel.Y * scaleMultiplier, targetSpeed)
+                or targetSpeed
+
+            rt.AssemblyLinearVelocity = Vector3.new(currentVel.X * 1.2, nextY, currentVel.Z * 1.2)
+
+            if hm.MoveDirection.Magnitude > 0.05 then
+                local stepDt = math.min(dt or 0.016, 0.05)
+                local climbStepY = (climbLevel * 1.8) * stepDt * 60
+                rt.CFrame = rt.CFrame + Vector3.new(0, climbStepY, 0)
+            end
+        end
+    end)
+end)
+
+-- Keep Unlimited Zoom active even if game resets CameraMaxZoomDistance
+task.spawn(function()
+    while task.wait(0.5) do
+        if zActive then
+            pcall(function()
+                if lp.CameraMaxZoomDistance ~= math.huge then
+                    lp.CameraMaxZoomDistance = math.huge
+                end
+            end)
+        end
+    end
+end)
+
+-- Auto Souvenir Smart Sequence Opener (Turbo 0.05s: Stop -> Claim/Close -> Open/Use)
+task.spawn(function()
+    while task.wait(0.05) do
+        pcall(function()
+            if sActive then
+                local pg = lp:FindFirstChild("PlayerGui")
+                if pg then
+                    local stopBtns, claimBtns, openBtns = {}, {}, {}
+                    for _, gui in ipairs(pg:GetChildren()) do
+                        if gui:IsA("ScreenGui") and gui.Enabled then
+                            for _, obj in ipairs(gui:GetDescendants()) do
+                                if obj:IsA("TextButton") or obj:IsA("ImageButton") then
+                                    local nameL = obj.Name:lower()
+                                    local textL = (obj:IsA("TextButton") and obj.Text:lower()) or ""
+                                    
+                                    if obj.Visible and obj.AbsoluteSize.X > 0 then
+                                        if textL:find("stop") or nameL:find("stop") then
+                                            table.insert(stopBtns, obj)
+                                        elseif textL:find("claim") or textL:find("ok") or textL:find("close") or textL:find("tap") or nameL:find("claim") or nameL:find("close") then
+                                            table.insert(claimBtns, obj)
+                                        elseif nameL:find("souvenir") or nameL:find("box") or textL:find("open") or textL:find("use") then
+                                            table.insert(openBtns, obj)
+                                        end
+                                    end
+                                end
+                            end
+                        end
+                    end
+
+                    local batch = (#stopBtns > 0 and stopBtns) or (#claimBtns > 0 and claimBtns) or openBtns
+                    for _, btn in ipairs(batch) do
+                        for _, conn in ipairs(getconnections(btn.MouseButton1Click)) do
+                            conn:Fire()
+                        end
+                    end
+                end
+            end
+        end)
+    end
+end)
+
+-- Anti AFK Loop (Klik kanan tiap 10 menit / 600 detik + trigger Idled)
+local function doRightClickAfk()
+    pcall(function()
+        local cam = workspace.CurrentCamera
+        local cf = cam and cam.CFrame or CFrame.new()
+        VU:Button2Down(Vector2.new(0, 0), cf)
+        task.wait(0.15)
+        VU:Button2Up(Vector2.new(0, 0), cf)
+    end)
+end
+
+lp.Idled:Connect(function()
+    if afkActive then
+        doRightClickAfk()
+    end
+end)
+
+task.spawn(function()
+    while true do
+        task.wait(600) -- 600 detik = 10 menit
+        if afkActive then
+            doRightClickAfk()
+        end
+    end
+end)
