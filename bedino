@@ -1,3 +1,562 @@
+local PUSL = loadstring(game:HttpGet("https://secure.pandauth.com/pv4/lib"))()
+if not PUSL or type(PUSL.configure) ~= "function" then
+    return warn("[Panda] Library failed to initialize.")
+end
+
+PUSL.configure({
+    serviceId = "dliscript",
+})
+
+if not game:IsLoaded() then game.Loaded:Wait() end
+task.wait(0.3)
+
+local P = game:GetService("Players")
+local R = game:GetService("RunService")
+local VU = game:GetService("VirtualUser")
+local lp = P.LocalPlayer
+local PG = lp:WaitForChild("PlayerGui")
+
+local GUI_NAME = "DLIScript"
+local KEY_GUI_NAME = "DLIScript_KeySystem"
+local KEY_FILE = "DLIScript_SavedKey.txt"
+local LANG_FILE = "DLIScript_Lang.txt"
+local defaultMaxZoom = lp.CameraMaxZoomDistance
+local defaultMinZoom = lp.CameraMinZoomDistance
+
+-- Palet Dark Mode Simple & Elegant (Matte Charcoal + Soft Gold Accent)
+local THEME = {
+    BgMain      = Color3.fromRGB(17, 18, 21),
+    BgHeader    = Color3.fromRGB(23, 25, 29),
+    BgRow       = Color3.fromRGB(26, 28, 33),
+    BgInput     = Color3.fromRGB(14, 15, 18),
+    BgPillOff   = Color3.fromRGB(38, 41, 48),
+    BgPillOn    = Color3.fromRGB(212, 175, 55),
+    BgMini      = Color3.fromRGB(20, 22, 26),
+    Border      = Color3.fromRGB(64, 68, 78),
+    AccentGold  = Color3.fromRGB(218, 184, 92),
+    TextPrimary = Color3.fromRGB(242, 243, 245),
+    TextMuted   = Color3.fromRGB(168, 172, 182),
+    TextDark    = Color3.fromRGB(18, 19, 22),
+    Danger      = Color3.fromRGB(185, 68, 68),
+    Success     = Color3.fromRGB(72, 168, 112),
+    Warning     = Color3.fromRGB(204, 138, 52),
+}
+
+local LOCALES = {
+    id = {
+        keyTitle = "DLISCRIPT • SISTEM KEY",
+        flagIdLabel = "🇮🇩 Indonesia",
+        flagEnLabel = "🇺🇸 English",
+        keyPlaceholder = "Tempel key kamu di sini...",
+        keyHint = "Durasi key 12 jam • Klik Get Key jika belum punya.",
+        validateBtn = "VALIDASI KEY",
+        checkingBtn = "MEMERIKSA...",
+        successBtn = "BERHASIL!",
+        getKeyBtn = "AMBIL KEY (SALIN LINK PANDA)",
+        generatingBtn = "MEMBUAT LINK...",
+        copiedBtn = "LINK TERSALIN! TEMPEL DI BROWSER",
+        emptyKey = "Masukkan key terlebih dahulu!",
+        validKey = "Key valid! Membuka DLISCRIPT...",
+        invalidKey = "Key salah atau sudah expired (12 jam).",
+        noLink = "Gagal mengambil link key dari Panda.",
+        copiedMsg = "Link Get Key sudah di-copy ke clipboard! Paste di browser.",
+        noClipMsg = "Auto-copy tidak didukung. Cek link di Console (F9).",
+        climbBoost = "Climb Boost",
+        autoSouvenir = "Auto Souvenir",
+        antiAfk = "Anti AFK",
+        unlimZoom = "Unlim Zoom",
+        redeemMode = "Mode: Mass Redeemer (Support ENTER)",
+        codePlaceholder = "Masukkan banyak kode...\n(Gunakan ENTER / Baris Baru per kode)",
+        redeemAll = "REDEEM SEMUA KODE",
+        claimingFmt = "MENGKLAIM (%d KODE)...",
+        doneBtn = "SELESAI!",
+    },
+    en = {
+        keyTitle = "DLISCRIPT • KEY SYSTEM",
+        flagIdLabel = "🇮🇩 Indonesia",
+        flagEnLabel = "🇺🇸 English",
+        keyPlaceholder = "Paste your key here...",
+        keyHint = "12h key duration • Click Get Key if you don't have one.",
+        validateBtn = "VALIDATE KEY",
+        checkingBtn = "CHECKING...",
+        successBtn = "SUCCESS!",
+        getKeyBtn = "GET KEY (COPY PANDA LINK)",
+        generatingBtn = "GENERATING LINK...",
+        copiedBtn = "LINK COPIED! PASTE IN BROWSER",
+        emptyKey = "Please enter a key first!",
+        validKey = "Key valid! Opening DLISCRIPT...",
+        invalidKey = "Invalid or expired key (12 hours).",
+        noLink = "Failed to get key link from Panda.",
+        copiedMsg = "Key link copied to clipboard! Paste it in your browser.",
+        noClipMsg = "Auto-copy unsupported. Check link in Console (F9).",
+        climbBoost = "Climb Boost",
+        autoSouvenir = "Auto Souvenir",
+        antiAfk = "Anti AFK",
+        unlimZoom = "Unlim Zoom",
+        redeemMode = "Mode: Mass Redeemer (Enter Support)",
+        codePlaceholder = "Enter multiple codes...\n(Use ENTER / New line per code)",
+        redeemAll = "REDEEM ALL CODES",
+        claimingFmt = "CLAIMING (%d CODES)...",
+        doneBtn = "DONE!",
+    }
+}
+
+local function loadSavedLang()
+    if type(isfile) == "function" and type(readfile) == "function" then
+        local ok, data = pcall(function()
+            if isfile(LANG_FILE) then
+                return readfile(LANG_FILE)
+            end
+            return ""
+        end)
+        if ok and type(data) == "string" then
+            local clean = data:match("^%s*(.-)%s*$"):lower()
+            if LOCALES[clean] then
+                return clean
+            end
+        end
+    end
+    return "id"
+end
+
+local currentLang = loadSavedLang()
+local langListeners = {}
+
+local function TText(key)
+    local dict = LOCALES[currentLang] or LOCALES.id
+    return dict[key] or LOCALES.id[key] or key
+end
+
+local function setLanguage(langCode)
+    if not LOCALES[langCode] then return end
+    currentLang = langCode
+    if type(writefile) == "function" then
+        pcall(function() writefile(LANG_FILE, langCode) end)
+    end
+    for _, fn in ipairs(langListeners) do
+        pcall(fn, langCode)
+    end
+end
+
+local function getGuiParent()
+    local ok, cg = pcall(function() return game:GetService("CoreGui") end)
+    if ok and cg then
+        local canUseCore = pcall(function()
+            local probe = Instance.new("ScreenGui")
+            probe.Name = "DLIScript_Probe"
+            probe.Parent = cg
+            probe:Destroy()
+        end)
+        if canUseCore then
+            return cg
+        end
+    end
+    return PG
+end
+
+local function clearExistingGuis()
+    local parent = getGuiParent()
+    for _, target in ipairs({PG, parent}) do
+        for _, name in ipairs({GUI_NAME, KEY_GUI_NAME}) do
+            local existing = target:FindFirstChild(name)
+            if existing then existing:Destroy() end
+        end
+    end
+end
+
+clearExistingGuis()
+
+local function New(cls, prt, props)
+    local inst = Instance.new(cls)
+    for k, v in pairs(props) do
+        pcall(function() inst[k] = v end)
+    end
+    if prt then
+        inst.Parent = prt
+    end
+    return inst
+end
+
+local function createCompactFlagSwitcher(parent, rightOffset, zBase)
+    local holder = New("Frame", parent, {
+        Size = UDim2.new(0, 62, 0, 18),
+        Position = UDim2.new(1, rightOffset, 0, 8),
+        BackgroundTransparency = 1,
+        ZIndex = zBase,
+    })
+
+    local idBtn = New("TextButton", holder, {
+        Size = UDim2.new(0, 29, 1, 0),
+        Position = UDim2.new(0, 0, 0, 0),
+        Text = "🇮🇩 ID",
+        Font = Enum.Font.GothamBold,
+        TextSize = 8,
+        ZIndex = zBase + 1,
+    })
+    New("UICorner", idBtn, {CornerRadius = UDim.new(0, 5)})
+    local idStroke = New("UIStroke", idBtn, {Thickness = 1, Color = THEME.AccentGold, Transparency = 1})
+
+    local enBtn = New("TextButton", holder, {
+        Size = UDim2.new(0, 29, 1, 0),
+        Position = UDim2.new(1, -29, 0, 0),
+        Text = "🇺🇸 EN",
+        Font = Enum.Font.GothamBold,
+        TextSize = 8,
+        ZIndex = zBase + 1,
+    })
+    New("UICorner", enBtn, {CornerRadius = UDim.new(0, 5)})
+    local enStroke = New("UIStroke", enBtn, {Thickness = 1, Color = THEME.AccentGold, Transparency = 1})
+
+    local function refreshFlags()
+        local isId = (currentLang == "id")
+        idBtn.BackgroundColor3 = isId and THEME.BgPillOn or THEME.BgPillOff
+        idBtn.TextColor3 = isId and THEME.TextDark or THEME.TextPrimary
+        idStroke.Transparency = isId and 0.1 or 0.7
+
+        enBtn.BackgroundColor3 = (not isId) and THEME.BgPillOn or THEME.BgPillOff
+        enBtn.TextColor3 = (not isId) and THEME.TextDark or THEME.TextPrimary
+        enStroke.Transparency = (not isId) and 0.1 or 0.7
+    end
+
+    idBtn.MouseButton1Click:Connect(function() setLanguage("id") end)
+    enBtn.MouseButton1Click:Connect(function() setLanguage("en") end)
+
+    table.insert(langListeners, refreshFlags)
+    refreshFlags()
+    return holder
+end
+
+local function createKeyFlagBar(parent, yPos, zBase)
+    local bar = New("Frame", parent, {
+        Size = UDim2.new(1, -20, 0, 24),
+        Position = UDim2.new(0, 10, 0, yPos),
+        BackgroundColor3 = THEME.BgRow,
+        ZIndex = zBase,
+    })
+    New("UICorner", bar, {CornerRadius = UDim.new(0, 6)})
+    New("UIStroke", bar, {Thickness = 1, Color = THEME.Border, Transparency = 0.55})
+
+    local idBtn = New("TextButton", bar, {
+        Size = UDim2.new(0.5, -5, 1, -6),
+        Position = UDim2.new(0, 3, 0, 3),
+        Text = TText("flagIdLabel"),
+        Font = Enum.Font.GothamBold,
+        TextSize = 9,
+        ZIndex = zBase + 1,
+    })
+    New("UICorner", idBtn, {CornerRadius = UDim.new(0, 4)})
+    local idStroke = New("UIStroke", idBtn, {Thickness = 1, Color = THEME.AccentGold, Transparency = 1})
+
+    local enBtn = New("TextButton", bar, {
+        Size = UDim2.new(0.5, -5, 1, -6),
+        Position = UDim2.new(0.5, 2, 0, 3),
+        Text = TText("flagEnLabel"),
+        Font = Enum.Font.GothamBold,
+        TextSize = 9,
+        ZIndex = zBase + 1,
+    })
+    New("UICorner", enBtn, {CornerRadius = UDim.new(0, 4)})
+    local enStroke = New("UIStroke", enBtn, {Thickness = 1, Color = THEME.AccentGold, Transparency = 1})
+
+    local function refreshKeyFlags()
+        local isId = (currentLang == "id")
+        idBtn.Text = TText("flagIdLabel")
+        enBtn.Text = TText("flagEnLabel")
+
+        idBtn.BackgroundColor3 = isId and THEME.BgPillOn or THEME.BgPillOff
+        idBtn.TextColor3 = isId and THEME.TextDark or THEME.TextPrimary
+        idStroke.Transparency = isId and 0.1 or 0.75
+
+        enBtn.BackgroundColor3 = (not isId) and THEME.BgPillOn or THEME.BgPillOff
+        enBtn.TextColor3 = (not isId) and THEME.TextDark or THEME.TextPrimary
+        enStroke.Transparency = (not isId) and 0.1 or 0.75
+    end
+
+    idBtn.MouseButton1Click:Connect(function() setLanguage("id") end)
+    enBtn.MouseButton1Click:Connect(function() setLanguage("en") end)
+
+    table.insert(langListeners, refreshKeyFlags)
+    refreshKeyFlags()
+    return bar
+end
+
+local function loadSavedKey()
+    if type(getgenv) == "function" and getgenv().Key and tostring(getgenv().Key) ~= "" then
+        return tostring(getgenv().Key)
+    end
+    if type(isfile) == "function" and type(readfile) == "function" then
+        local ok, data = pcall(function()
+            if isfile(KEY_FILE) then
+                return readfile(KEY_FILE)
+            end
+            return ""
+        end)
+        if ok and type(data) == "string" then
+            return data:match("^%s*(.-)%s*$")
+        end
+    end
+    return ""
+end
+
+local function saveKey(k)
+    if type(getgenv) == "function" then
+        pcall(function() getgenv().Key = k end)
+    end
+    if type(writefile) == "function" then
+        pcall(function() writefile(KEY_FILE, k) end)
+    end
+end
+
+local function copyKeyLink()
+    local okUrl, url = pcall(function()
+        return PUSL.getKeyUrl()
+    end)
+    if not okUrl or not url or tostring(url) == "" then
+        return false, TText("noLink")
+    end
+
+    warn("[Panda] Get a key: " .. tostring(url))
+
+    local copied = false
+    if type(setclipboard) == "function" then
+        copied = pcall(function() setclipboard(tostring(url)) end)
+    elseif type(toclipboard) == "function" then
+        copied = pcall(function() toclipboard(tostring(url)) end)
+    end
+
+    if copied then
+        return true, TText("copiedMsg")
+    else
+        return false, TText("noClipMsg")
+    end
+end
+
+local function checkKeyValid(rawKey)
+    local clean = tostring(rawKey or ""):match("^%s*(.-)%s*$")
+    if clean == "" then
+        return false, nil, TText("emptyKey")
+    end
+
+    local ok, res = pcall(function()
+        return PUSL.validate(clean)
+    end)
+
+    if ok and type(res) == "table" and res.success then
+        return true, res, TText("validKey")
+    end
+
+    local errMsg = (type(res) == "table" and res.message) or TText("invalidKey")
+    return false, res, tostring(errMsg)
+end
+
+-- Menunggu validasi key lewat interface sebelum menjalankan script utama
+local function promptKeyInterface()
+    local initialKey = loadSavedKey()
+    if initialKey ~= "" then
+        local validNow, resNow = checkKeyValid(initialKey)
+        if validNow then
+            saveKey(initialKey)
+            return true, resNow
+        end
+    end
+
+    local verified = false
+    local authResult = nil
+    local busy = false
+    local statusMode = "hint" -- "hint" | "ok" | "err" | "warn"
+
+    local KeyGui = New("ScreenGui", getGuiParent(), {
+        Name = KEY_GUI_NAME,
+        ResetOnSpawn = false,
+        DisplayOrder = 1000,
+        Enabled = true,
+    })
+    pcall(function() KeyGui.IgnoreGuiInset = false end)
+
+    local Box = New("Frame", KeyGui, {
+        BackgroundColor3 = THEME.BgMain,
+        Position = UDim2.new(0.5, -150, 0.5, -108),
+        Size = UDim2.new(0, 300, 0, 216),
+        Active = true,
+        Draggable = true,
+        ZIndex = 10,
+    })
+    New("UICorner", Box, {CornerRadius = UDim.new(0, 10)})
+    New("UIStroke", Box, {Thickness = 1.2, Color = THEME.Border, ApplyStrokeMode = "Border"})
+
+    local Top = New("Frame", Box, {
+        Size = UDim2.new(1, 0, 0, 34),
+        BackgroundColor3 = THEME.BgHeader,
+        BorderSizePixel = 0,
+        ZIndex = 11,
+    })
+    New("UICorner", Top, {CornerRadius = UDim.new(0, 10)})
+
+    local KeyTitleLbl = New("TextLabel", Top, {
+        Size = UDim2.new(1, -50, 1, 0),
+        Position = UDim2.new(0, 12, 0, 0),
+        Text = TText("keyTitle"),
+        TextColor3 = THEME.AccentGold,
+        Font = Enum.Font.GothamBold,
+        TextSize = 11,
+        BackgroundTransparency = 1,
+        TextXAlignment = Enum.TextXAlignment.Left,
+        ZIndex = 12,
+    })
+
+    local CloseKey = New("TextButton", Top, {
+        Size = UDim2.new(0, 18, 0, 18),
+        Position = UDim2.new(1, -24, 0, 8),
+        BackgroundColor3 = THEME.Danger,
+        Text = "✕",
+        TextColor3 = THEME.TextPrimary,
+        Font = Enum.Font.GothamBold,
+        TextSize = 11,
+        ZIndex = 12,
+    })
+    New("UICorner", CloseKey, {CornerRadius = UDim.new(0, 5)})
+    CloseKey.MouseButton1Click:Connect(function()
+        KeyGui:Destroy()
+    end)
+
+    -- Baris Bendera Bahasa ID / EN di dalam Key System
+    createKeyFlagBar(Box, 42, 11)
+
+    local KeyInput = New("TextBox", Box, {
+        Size = UDim2.new(1, -20, 0, 32),
+        Position = UDim2.new(0, 10, 0, 72),
+        BackgroundColor3 = THEME.BgInput,
+        Text = initialKey,
+        ClearTextOnFocus = false,
+        PlaceholderText = TText("keyPlaceholder"),
+        PlaceholderColor3 = THEME.TextMuted,
+        TextColor3 = THEME.TextPrimary,
+        Font = Enum.Font.GothamMedium,
+        TextSize = 10,
+        TextXAlignment = Enum.TextXAlignment.Left,
+        ZIndex = 11,
+    })
+    New("UICorner", KeyInput, {CornerRadius = UDim.new(0, 6)})
+    New("UIStroke", KeyInput, {Thickness = 1, Color = THEME.Border, Transparency = 0.4})
+
+    local StatusLabel = New("TextLabel", Box, {
+        Size = UDim2.new(1, -20, 0, 24),
+        Position = UDim2.new(0, 10, 0, 107),
+        BackgroundTransparency = 1,
+        Text = TText("keyHint"),
+        TextColor3 = THEME.TextMuted,
+        Font = Enum.Font.Gotham,
+        TextSize = 9,
+        TextWrapped = true,
+        TextXAlignment = Enum.TextXAlignment.Left,
+        ZIndex = 11,
+    })
+
+    local ValidateBtn = New("TextButton", Box, {
+        Size = UDim2.new(1, -20, 0, 30),
+        Position = UDim2.new(0, 10, 0, 136),
+        BackgroundColor3 = THEME.BgPillOn,
+        Text = TText("validateBtn"),
+        TextColor3 = THEME.TextDark,
+        Font = Enum.Font.GothamBold,
+        TextSize = 10,
+        ZIndex = 11,
+    })
+    New("UICorner", ValidateBtn, {CornerRadius = UDim.new(0, 6)})
+
+    local GetKeyBtn = New("TextButton", Box, {
+        Size = UDim2.new(1, -20, 0, 30),
+        Position = UDim2.new(0, 10, 0, 172),
+        BackgroundColor3 = THEME.BgRow,
+        Text = TText("getKeyBtn"),
+        TextColor3 = THEME.AccentGold,
+        Font = Enum.Font.GothamBold,
+        TextSize = 9,
+        ZIndex = 11,
+    })
+    New("UICorner", GetKeyBtn, {CornerRadius = UDim.new(0, 6)})
+    New("UIStroke", GetKeyBtn, {Thickness = 1, Color = THEME.Border, Transparency = 0.35})
+
+    local function syncKeyUiLang()
+        KeyTitleLbl.Text = TText("keyTitle")
+        KeyInput.PlaceholderText = TText("keyPlaceholder")
+        if not busy then
+            ValidateBtn.Text = TText("validateBtn")
+            GetKeyBtn.Text = TText("getKeyBtn")
+            if statusMode == "hint" then
+                StatusLabel.Text = TText("keyHint")
+            end
+        end
+    end
+
+    table.insert(langListeners, syncKeyUiLang)
+
+    GetKeyBtn.MouseButton1Click:Connect(function()
+        if busy then return end
+        busy = true
+        GetKeyBtn.Text = TText("generatingBtn")
+        GetKeyBtn.TextColor3 = THEME.TextMuted
+
+        local okCopy, msg = copyKeyLink()
+        statusMode = okCopy and "ok" or "warn"
+        StatusLabel.Text = msg
+        StatusLabel.TextColor3 = okCopy and THEME.Success or THEME.Warning
+
+        GetKeyBtn.Text = okCopy and TText("copiedBtn") or TText("getKeyBtn")
+        GetKeyBtn.TextColor3 = okCopy and THEME.Success or THEME.AccentGold
+        task.wait(1.5)
+        GetKeyBtn.Text = TText("getKeyBtn")
+        GetKeyBtn.TextColor3 = THEME.AccentGold
+        busy = false
+    end)
+
+    ValidateBtn.MouseButton1Click:Connect(function()
+        if busy then return end
+        busy = true
+        ValidateBtn.Text = TText("checkingBtn")
+        ValidateBtn.BackgroundColor3 = THEME.Warning
+        ValidateBtn.TextColor3 = THEME.TextPrimary
+
+        local entered = KeyInput.Text:match("^%s*(.-)%s*$")
+        local isOk, res, msg = checkKeyValid(entered)
+
+        if isOk then
+            saveKey(entered)
+            authResult = res
+            statusMode = "ok"
+            StatusLabel.Text = msg
+            StatusLabel.TextColor3 = THEME.Success
+            ValidateBtn.Text = TText("successBtn")
+            ValidateBtn.BackgroundColor3 = THEME.Success
+            task.wait(0.4)
+            verified = true
+            KeyGui:Destroy()
+        else
+            statusMode = "err"
+            StatusLabel.Text = msg
+            StatusLabel.TextColor3 = THEME.Danger
+            ValidateBtn.Text = TText("validateBtn")
+            ValidateBtn.BackgroundColor3 = THEME.BgPillOn
+            ValidateBtn.TextColor3 = THEME.TextDark
+        end
+
+        busy = false
+    end)
+
+    while KeyGui.Parent and not verified do
+        task.wait(0.1)
+    end
+
+    return verified, authResult
+end
+
+local isAuthenticated, authData = promptKeyInterface()
+if not isAuthenticated then
+    return
+end
+
+print("[Panda] Authenticated. Premium:", authData and authData.isPremium)
+
 if not game:IsLoaded() then game.Loaded:Wait() end 
 task.wait(0.3)
 
