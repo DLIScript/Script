@@ -30,6 +30,37 @@ local THEME = {
     Warning     = Color3.fromRGB(204, 138, 52),
 }
 
+-- Kamus 2 Bahasa (Default: EN)
+local currentLang = "EN"
+local LANG = {
+    ID = {
+        climb       = "Panjat Cepat",
+        souvenir    = "Auto Suvenir",
+        trophy      = "Auto Trofi",
+        farm        = "Auto Farm",
+        afk         = "Anti AFK",
+        zoom        = "Zoom Bebas",
+        redeemMode  = "Mode: Mass Redeemer (Dukung Enter)",
+        placeholder = "Masukkan banyak kode...\n(Gunakan ENTER / Baris Baru per kode)",
+        redeemBtn   = "KLAIM SEMUA KODE",
+        claiming    = "MENGKLAIM (%d KODE)...",
+        done        = "SELESAI!",
+    },
+    EN = {
+        climb       = "Climb Boost",
+        souvenir    = "Auto Souvenir",
+        trophy      = "Auto Trophy",
+        farm        = "Auto Farm",
+        afk         = "Anti AFK",
+        zoom        = "Unlim Zoom",
+        redeemMode  = "Mode: Mass Redeemer (Enter Support)",
+        placeholder = "Enter multiple codes...\n(Use ENTER / New Line per code)",
+        redeemBtn   = "REDEEM ALL CODES",
+        claiming    = "CLAIMING (%d CODES)...",
+        done        = "DONE!",
+    }
+}
+
 local function getGuiParent()
     local existingPg = PG:FindFirstChild(GUI_NAME)
     if existingPg then existingPg:Destroy() end
@@ -100,7 +131,7 @@ New("Frame", H, {
 })
 
 local T = New("TextLabel", H, {
-    Size = UDim2.new(0, 110, 1, 0),
+    Size = UDim2.new(0, 82, 1, 0),
     Position = UDim2.new(0, 12, 0, 0),
     Text = "DLISCRIPT",
     TextColor3 = THEME.AccentGold,
@@ -142,6 +173,31 @@ local MinBtn = New("TextButton", H, {
 })
 New("UICorner", MinBtn, {CornerRadius = UDim.new(0, 5)})
 
+-- 2 Tombol Bendera Terpisah (EN & ID)
+local FlagEnBtn = New("TextButton", H, {
+    Size = UDim2.new(0, 22, 0, 18),
+    Position = UDim2.new(1, -96, 0, 8),
+    BackgroundColor3 = THEME.BgPillOn,
+    Text = "🇬🇧",
+    TextColor3 = THEME.TextPrimary,
+    Font = Enum.Font.GothamBold,
+    TextSize = 12,
+    ZIndex = 5
+})
+New("UICorner", FlagEnBtn, {CornerRadius = UDim.new(0, 5)})
+
+local FlagIdBtn = New("TextButton", H, {
+    Size = UDim2.new(0, 22, 0, 18),
+    Position = UDim2.new(1, -72, 0, 8),
+    BackgroundColor3 = THEME.BgPillOff,
+    Text = "🇮🇩",
+    TextColor3 = THEME.TextPrimary,
+    Font = Enum.Font.GothamBold,
+    TextSize = 12,
+    ZIndex = 5
+})
+New("UICorner", FlagIdBtn, {CornerRadius = UDim.new(0, 5)})
+
 local Ct = New("Frame", M, {
     Size = UDim2.new(1, 0, 1, -34),
     Position = UDim2.new(0, 0, 0, 34),
@@ -153,7 +209,7 @@ local isMinimized = false
 MinBtn.MouseButton1Click:Connect(function()
     isMinimized = not isMinimized
     Ct.Visible = not isMinimized
-    M.Size = isMinimized and UDim2.new(0, 156, 0, 34) or UDim2.new(0, 280, 0, FULL_HEIGHT)
+    M.Size = isMinimized and UDim2.new(0, 198, 0, 34) or UDim2.new(0, 280, 0, FULL_HEIGHT)
     MinBtn.Text = isMinimized and "+" or "—"
 end)
 
@@ -179,8 +235,8 @@ local function makeRow(name, y)
     New("UICorner", r, {CornerRadius = UDim.new(0, 6)})
     New("UIStroke", r, {Thickness = 1, Color = THEME.Border, Transparency = 0.55})
     
-    New("TextLabel", r, {
-        Size = UDim2.new(0.4, 0, 1, 0),
+    local lbl = New("TextLabel", r, {
+        Size = UDim2.new(0.45, 0, 1, 0),
         Position = UDim2.new(0, 9, 0, 0),
         Text = name,
         TextColor3 = THEME.TextPrimary,
@@ -202,14 +258,15 @@ local function makeRow(name, y)
         ZIndex = 5
     })
     New("UICorner", b, {CornerRadius = UDim.new(0, 9)})
-    return r, b
+    return r, b, lbl
 end
 
 local cActive, sActive, afkActive, zActive, tActive, fActive = false, false, false, false, false, false
 local climbLevel = 5 -- Default level (1-10)
+local isRedeeming = false
 
 -- Baris 1: Climb Boost (Posisi Y: 5)
-local cRow, cBtn = makeRow("Climb Boost", 5)
+local cRow, cBtn, cLbl = makeRow(LANG[currentLang].climb, 5)
 
 local decBtn = New("TextButton", cRow, {
     Size = UDim2.new(0, 16, 0, 18),
@@ -267,35 +324,35 @@ cBtn.MouseButton1Click:Connect(function()
 end)
 
 -- Baris 2: Auto Souvenir (Posisi Y: 39)
-local _, sBtn = makeRow("Auto Souvenir", 39)
+local _, sBtn, sLbl = makeRow(LANG[currentLang].souvenir, 39)
 sBtn.MouseButton1Click:Connect(function()
     sActive = not sActive
     setToggleVisual(sBtn, sActive)
 end)
 
 -- Baris 3: Auto Trophy (Posisi Y: 73)
-local _, tBtn = makeRow("Auto Trophy", 73)
+local _, tBtn, tLbl = makeRow(LANG[currentLang].trophy, 73)
 tBtn.MouseButton1Click:Connect(function()
     tActive = not tActive
     setToggleVisual(tBtn, tActive)
 end)
 
 -- Baris 4: Auto Farm (Posisi Y: 107)
-local _, fBtn = makeRow("Auto Farm", 107)
+local _, fBtn, fLbl = makeRow(LANG[currentLang].farm, 107)
 fBtn.MouseButton1Click:Connect(function()
     fActive = not fActive
     setToggleVisual(fBtn, fActive)
 end)
 
 -- Baris 5: Anti AFK (Posisi Y: 141)
-local _, afkBtn = makeRow("Anti AFK", 141)
+local _, afkBtn, afkLbl = makeRow(LANG[currentLang].afk, 141)
 afkBtn.MouseButton1Click:Connect(function()
     afkActive = not afkActive
     setToggleVisual(afkBtn, afkActive)
 end)
 
 -- Baris 6: Unlimited Zoom (Posisi Y: 175)
-local _, zBtn = makeRow("Unlim Zoom", 175)
+local _, zBtn, zLbl = makeRow(LANG[currentLang].zoom, 175)
 zBtn.MouseButton1Click:Connect(function()
     zActive = not zActive
     setToggleVisual(zBtn, zActive)
@@ -320,10 +377,10 @@ local rInfo = New("Frame", Ct, {
 New("UICorner", rInfo, {CornerRadius = UDim.new(0, 6)})
 New("UIStroke", rInfo, {Thickness = 1, Color = THEME.Border, Transparency = 0.55})
 
-New("TextLabel", rInfo, {
+local rInfoLbl = New("TextLabel", rInfo, {
     Size = UDim2.new(1, -18, 1, 0),
     Position = UDim2.new(0, 9, 0, 0),
-    Text = "Mode: Mass Redeemer (Enter Support)",
+    Text = LANG[currentLang].redeemMode,
     TextColor3 = THEME.TextMuted,
     Font = Enum.Font.GothamMedium,
     BackgroundTransparency = 1,
@@ -349,7 +406,7 @@ local cb = New("TextBox", rc, {
     Text = "",
     MultiLine = true,
     ClearTextOnFocus = false,
-    PlaceholderText = "Masukkan banyak kode...\n(Gunakan ENTER / Baris Baru per kode)",
+    PlaceholderText = LANG[currentLang].placeholder,
     PlaceholderColor3 = THEME.TextMuted,
     TextColor3 = THEME.TextPrimary,
     Font = Enum.Font.Gotham,
@@ -365,7 +422,7 @@ local rb = New("TextButton", rc, {
     Size = UDim2.new(1, -14, 0, 24),
     Position = UDim2.new(0, 7, 1, -31),
     BackgroundColor3 = THEME.BgPillOn,
-    Text = "REDEEM ALL CODES",
+    Text = LANG[currentLang].redeemBtn,
     TextColor3 = THEME.TextDark,
     Font = Enum.Font.GothamBold,
     TextSize = 9,
@@ -373,7 +430,41 @@ local rb = New("TextButton", rc, {
 })
 New("UICorner", rb, {CornerRadius = UDim.new(0, 5)})
 
+-- Fungsi Perbarui Bahasa UI & Status Bendera
+local function updateLanguageUI()
+    local L = LANG[currentLang]
+    FlagEnBtn.BackgroundColor3 = (currentLang == "EN") and THEME.BgPillOn or THEME.BgPillOff
+    FlagIdBtn.BackgroundColor3 = (currentLang == "ID") and THEME.BgPillOn or THEME.BgPillOff
+
+    cLbl.Text = L.climb
+    sLbl.Text = L.souvenir
+    tLbl.Text = L.trophy
+    fLbl.Text = L.farm
+    afkLbl.Text = L.afk
+    zLbl.Text = L.zoom
+    rInfoLbl.Text = L.redeemMode
+    cb.PlaceholderText = L.placeholder
+    if not isRedeeming then
+        rb.Text = L.redeemBtn
+    end
+end
+
+FlagEnBtn.MouseButton1Click:Connect(function()
+    if currentLang ~= "EN" then
+        currentLang = "EN"
+        updateLanguageUI()
+    end
+end)
+
+FlagIdBtn.MouseButton1Click:Connect(function()
+    if currentLang ~= "ID" then
+        currentLang = "ID"
+        updateLanguageUI()
+    end
+end)
+
 rb.MouseButton1Click:Connect(function()
+    if isRedeeming then return end
     local t = cb.Text
     if t == "" or t == " " then return end
     
@@ -388,7 +479,8 @@ rb.MouseButton1Click:Connect(function()
     if #codes == 0 then return end
     
     task.spawn(function()
-        rb.Text = "CLAIMING (" .. #codes .. " CODES)..."
+        isRedeeming = true
+        rb.Text = string.format(LANG[currentLang].claiming, #codes)
         rb.BackgroundColor3 = THEME.Warning
         rb.TextColor3 = THEME.TextPrimary
         
@@ -410,11 +502,12 @@ rb.MouseButton1Click:Connect(function()
             task.wait(0.25)
         end
         
-        rb.Text = "DONE!"
+        rb.Text = LANG[currentLang].done
         rb.BackgroundColor3 = THEME.Success
         rb.TextColor3 = THEME.TextPrimary
         task.wait(1.5)
-        rb.Text = "REDEEM ALL CODES"
+        isRedeeming = false
+        rb.Text = LANG[currentLang].redeemBtn
         rb.BackgroundColor3 = THEME.BgPillOn
         rb.TextColor3 = THEME.TextDark
     end)
