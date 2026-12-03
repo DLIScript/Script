@@ -621,22 +621,20 @@ local LANG = {
 }
 
 local function getGuiParent()
-    local existingPg = PG:FindFirstChild(GUI_NAME)
-    if existingPg then existingPg:Destroy() end
+    pcall(function()
+        local existingPg = PG:FindFirstChild(GUI_NAME)
+        if existingPg then existingPg:Destroy() end
+    end)
 
-    local ok, cg = pcall(function() return game:GetService("CoreGui") end)
+    local ok, cg = pcall(function()
+        return (gethui and gethui()) or game:GetService("CoreGui")
+    end)
     if ok and cg then
-        local canUseCore = pcall(function()
-            local existing = cg:FindFirstChild(GUI_NAME)
-            if existing then existing:Destroy() end
-            local probe = Instance.new("ScreenGui")
-            probe.Name = "DLIScript_Probe"
-            probe.Parent = cg
-            probe:Destroy()
-        end)
-        if canUseCore then
-            return cg
+        local existing = cg:FindFirstChild(GUI_NAME)
+        if existing then
+            pcall(function() existing:Destroy() end)
         end
+        return cg
     end
     return PG
 end
@@ -644,10 +642,16 @@ end
 local S = Instance.new("ScreenGui")
 S.Name = GUI_NAME
 S.ResetOnSpawn = false
-S.DisplayOrder = 999
+S.DisplayOrder = 10000
 S.Enabled = true
 pcall(function() S.IgnoreGuiInset = false end)
-S.Parent = getGuiParent()
+
+local parentOk = pcall(function()
+    S.Parent = getGuiParent()
+end)
+if not parentOk or not S.Parent then
+    S.Parent = PG
+end
 
 local function New(cls, prt, props)
     local inst = Instance.new(cls)
@@ -655,7 +659,7 @@ local function New(cls, prt, props)
         pcall(function() inst[k] = v end)
     end
     if prt then
-        inst.Parent = prt
+        pcall(function() inst.Parent = prt end)
     end
     return inst
 end
@@ -1080,8 +1084,8 @@ local WALK_SPEED = 110              -- Kecepatan jalan ke trophy dan balik ke po
 local FARM_WALK_SPEED = 65          -- Kecepatan jalan pada step Auto Farm
 local TOP_CUTOFF_MARGIN = 3.5       -- Batas hampir sampai ujung atas wallclimb sebelum dipotong & di-TP ke depan puncak
 local TOP_ADVANCE_OFFSET = 5        -- Jarak maju ke depan ujung atas wallclimb agar mendarat mulus di atas dek
-local TROPHY_OVERSHOOT_OFFSET = 12 -- Melewati sedikit posisi trophy agar lebih pasti tersentuh/terambil
-local WALL_RETURN_OVERSHOOT = 14    -- Melewati posisi wallclimb saat jalan balik sebelum melompat jatuh
+local TROPHY_OVERSHOOT_OFFSET = 12 -- Jarak lewat ke belakang trophy
+local WALK_OFF_EDGE_DIST = 28       -- Jarak jalan balik melewati titik TP/wallclimb sampai lepas pijakan
 local FALL_START_HEIGHT = 260       -- Ketinggian TP di atas posisi awal (dinaikkan agar tidak terlalu rendah/terhalang)
 local FLOAT_FALL_DURATION = 0.30    -- Durasi fase 1: jatuh awal melayang & pelan sebelum menukik
 local FLOAT_FALL_SPEED = -22        -- Kecepatan jatuh pelan/melayang di fase 1
@@ -1089,7 +1093,7 @@ local DIVE_FORWARD_OFFSET = 18      -- Offset maju ke arah menukik menuju lantai
 local DIVE_SPEED = 195              -- Kecepatan fase 2: menukik (dive) sepanjang arah LookVector
 local PRE_LOOP_DELAY = 0.05         -- Jeda super cepat sebelum memulai loop Auto Trophy
 local LAND_LOOP_DELAY = 2.0         -- Jeda setelah jatuh pada Auto Trophy sebelum masuk loop lagi
-local FARM_LAND_DELAY = 0.05        -- Jeda super cepat setelah menabrak lantai pada Auto Farm sebelum loop lagi
+local FARM_LAND_DELAY = 0.5         -- Jeda setelah jatuh sampai lantai pada Auto Farm sebelum loop lagi
 
 local initialStartCF = nil          -- Menyimpan posisi awal saat Auto Trophy mulai
 local savedTrophyPos = nil          -- Lokasi trophy disimpan sekali saat scan pertama (tidak scan ulang di loop berikutnya)
@@ -1319,8 +1323,8 @@ local function climbWallPart(wallPart, hum, trophyPos, startPos, maxTime)
 end
 
 -- Step Auto Farm:
--- Jalan ke wallclimb > Panjat wallclimb sampai hampir puncak > TP ke depan ujung atas wallclimb > Jalan ke trophy
--- > Jalan balik sampai melewati wallclimb lalu lompat > Menunggu jatuh menabrak lantai > Jeda cepat > Loop
+-- Jalan ke wallclimb > Panjat wallclimb sampai hampir puncak > TP ke depan ujung atas wallclimb
+-- > Jalan ke belakang/lewat trophy > Jalan balik terus melewati pijakan sampai jatuh > Menunggu sampai menyentuh lantai > Jeda > Loop
 task.spawn(function()
     while true do
         if not fActive then
@@ -1354,51 +1358,71 @@ task.spawn(function()
             end
             if not fActive then return end
 
-            -- Step 3: Jalan dari depan ujung atas wallclimb ke arah trophy sampai lebih sedikit
+            -- Step 3: Jalan ke belakang/lewat trophy
             if trophyPos then
                 local curRoot = getRootPart()
                 local originFlat = curRoot and curRoot.Position or startPos
                 local toTrophyFlat = Vector3.new(trophyPos.X - originFlat.X, 0, trophyPos.Z - originFlat.Z)
-                local overshootVec = (toTrophyFlat.Magnitude > 0.05) and (toTrophyFlat.Unit * TROPHY_OVERSHOOT_OFFSET) or Vector3.zero
-                local passThroughTrophyPos = trophyPos + overshootVec
-                walkTowardXZ(passThroughTrophyPos, hum, 5.0, FARM_WALK_SPEED, 3.0)
+                local behindOffset = (toTrophyFlat.Magnitude > 0.05) and (toTrophyFlat.Unit * TROPHY_OVERSHOOT_OFFSET) or Vector3.zero
+                local behindTrophyPos = trophyPos + behindOffset
+                walkTowardXZ(behindTrophyPos, hum, 5.0, FARM_WALK_SPEED, 3.0)
             end
             if not fActive then return end
 
-            -- Step 4: Jalan balik sampai melewati wallclimb lalu lompat
-            local curRootBeforeReturn = getRootPart()
-            local wallBasePos = wallPart and wallPart.Position or startPos
-            local originBeforeReturn = curRootBeforeReturn and curRootBeforeReturn.Position or (trophyPos or startPos)
-            local toWallBackFlat = Vector3.new(wallBasePos.X - originBeforeReturn.X, 0, wallBasePos.Z - originBeforeReturn.Z)
-            local wallReturnDir = (toWallBackFlat.Magnitude > 0.05) and toWallBackFlat.Unit or Vector3.new(0, 0, 1)
-            local pastWallTarget = wallBasePos + (wallReturnDir * WALL_RETURN_OVERSHOOT)
+            -- Step 4: Jalan balik terus melewati titik TP/wallclimb sampai tidak ada pijakan (jatuh)
+            local curRootBack = getRootPart()
+            if curRootBack then
+                local anchorPos = (wallPart and wallPart.Position) or startPos
+                local backFlat = Vector3.new(anchorPos.X - curRootBack.Position.X, 0, anchorPos.Z - curRootBack.Position.Z)
+                local backDir = (backFlat.Magnitude > 0.05) and backFlat.Unit or Vector3.new(0, 0, 1)
+                local offEdgeTarget = anchorPos + (backDir * WALK_OFF_EDGE_DIST)
 
-            walkTowardXZ(pastWallTarget, hum, 5.0, FARM_WALK_SPEED, 2.5)
-            if not fActive then return end
-
-            local curRootBeforeJump = getRootPart()
-            if curRootBeforeJump then
+                local oldSpeed = 16
                 pcall(function()
-                    curRootBeforeJump.CFrame = CFrame.lookAt(curRootBeforeJump.Position, curRootBeforeJump.Position + wallReturnDir)
-                    hum.Jump = true
-                    hum:ChangeState(Enum.HumanoidStateType.Jumping)
-                    curRootBeforeJump.AssemblyLinearVelocity = Vector3.new(wallReturnDir.X * 26, 55, wallReturnDir.Z * 26)
+                    oldSpeed = hum.WalkSpeed
+                    hum.WalkSpeed = FARM_WALK_SPEED
                 end)
-                task.wait(0.10)
+
+                local walkDeadline = os.clock() + 6.0
+                while fActive and os.clock() < walkDeadline do
+                    local rNow = getRootPart()
+                    local hNow = lp.Character and lp.Character:FindFirstChildOfClass("Humanoid")
+                    if not rNow or not hNow or hNow.Health <= 0 then break end
+
+                    if hNow.FloorMaterial == Enum.Material.Air then
+                        break
+                    end
+
+                    local remFlat = Vector3.new(offEdgeTarget.X - rNow.Position.X, 0, offEdgeTarget.Z - rNow.Position.Z)
+                    pcall(function()
+                        local lookCF = CFrame.lookAt(rNow.Position, rNow.Position + backDir)
+                        rNow.CFrame = rNow.CFrame:Lerp(lookCF, 0.35)
+                        rNow.AssemblyLinearVelocity = Vector3.new(backDir.X * FARM_WALK_SPEED, rNow.AssemblyLinearVelocity.Y, backDir.Z * FARM_WALK_SPEED)
+                        hNow:Move(backDir, false)
+                    end)
+
+                    if remFlat.Magnitude <= 1.5 then
+                        break
+                    end
+                    task.wait(0.025)
+                end
+
+                pcall(function()
+                    hum.WalkSpeed = oldSpeed
+                end)
             end
             if not fActive then return end
 
-            -- Step 5: Menunggu karakter jatuh menabrak lantai
-            local landDeadline = os.clock() + 8.0
-            local leftGround = false
-            while fActive and os.clock() < landDeadline do
-                local rNow = getRootPart()
+            -- Step 5: Menunggu jatuh sampai menyentuh lantai
+            local fallDeadline = os.clock() + 8.0
+            local wasAirborne = false
+            while fActive and os.clock() < fallDeadline do
                 local hNow = lp.Character and lp.Character:FindFirstChildOfClass("Humanoid")
-                if not rNow or not hNow then break end
+                if not hNow or hNow.Health <= 0 then break end
 
                 if hNow.FloorMaterial == Enum.Material.Air then
-                    leftGround = true
-                elseif leftGround and hNow.FloorMaterial ~= Enum.Material.Air then
+                    wasAirborne = true
+                elseif wasAirborne and hNow.FloorMaterial ~= Enum.Material.Air then
                     break
                 end
                 task.wait(0.025)
@@ -1409,7 +1433,7 @@ task.spawn(function()
             end)
             if not fActive then return end
 
-            -- Step 6: Jeda cepat setelah menabrak lantai lalu loop
+            -- Step 6: Jeda setelah jatuh sampai lantai lalu loop
             task.wait(FARM_LAND_DELAY)
         end)
     end
@@ -1572,31 +1596,29 @@ task.spawn(function()
     end
 end)
 
--- Climb Boost Loop (Hyper velocity + CFrame boost saat memanjat Level 1-10)
+-- Climb Boost Loop (Diambil dari script kedua: Hyper velocity + CFrame boost saat memanjat Level 1-10)
 R.Stepped:Connect(function(dt)
     pcall(function()
         local ch = lp.Character
         local rt = ch and (ch:FindFirstChild("HumanoidRootPart") or ch:FindFirstChild("MeshRootPart") or ch.PrimaryPart)
         local hm = ch and ch:FindFirstChildOfClass("Humanoid")
         if rt and hm and (cActive or (fActive and autoFarmClimbing)) and hm:GetState() == Enum.HumanoidStateType.Climbing then
+            local currentVel = rt.AssemblyLinearVelocity
+            local totalSpeed = currentVel.Magnitude
+
+            local scaleMultiplier = 3.2 + (climbLevel * 2.4)
+            local targetSpeed = math.max(totalSpeed * scaleMultiplier, climbLevel * 55)
+
+            local nextY = (currentVel.Y >= -2)
+                and math.max(currentVel.Y * scaleMultiplier, targetSpeed)
+                or targetSpeed
+
+            rt.AssemblyLinearVelocity = Vector3.new(currentVel.X * 1.2, nextY, currentVel.Z * 1.2)
+
             if hm.MoveDirection.Magnitude > 0.05 then
-                local currentVel = rt.AssemblyLinearVelocity
-                local totalSpeed = currentVel.Magnitude
-
-                local scaleMultiplier = 3.2 + (climbLevel * 2.4)
-                local targetSpeed = math.max(totalSpeed * scaleMultiplier, climbLevel * 55)
-
-                local nextY = (currentVel.Y >= -2)
-                    and math.max(currentVel.Y * scaleMultiplier, targetSpeed)
-                    or targetSpeed
-
-                rt.AssemblyLinearVelocity = Vector3.new(currentVel.X * 1.2, nextY, currentVel.Z * 1.2)
-
-                if hm.MoveDirection.Magnitude > 0.05 then
-                    local stepDt = math.min(dt or 0.016, 0.05)
-                    local climbStepY = (climbLevel * 1.8) * stepDt * 60
-                    rt.CFrame = rt.CFrame + Vector3.new(0, climbStepY, 0)
-                end
+                local stepDt = math.min(dt or 0.016, 0.05)
+                local climbStepY = (climbLevel * 1.8) * stepDt * 60
+                rt.CFrame = rt.CFrame + Vector3.new(0, climbStepY, 0)
             end
         end
     end)
@@ -1619,12 +1641,12 @@ end)
 task.spawn(function()
     while task.wait(0.05) do
         pcall(function()
-            if sActive then
+            if sActive and type(getconnections) == "function" then
                 local pg = lp:FindFirstChild("PlayerGui")
                 if pg then
                     local stopBtns, claimBtns, openBtns = {}, {}, {}
                     for _, gui in ipairs(pg:GetChildren()) do
-                        if gui:IsA("ScreenGui") and gui.Enabled then
+                        if gui:IsA("ScreenGui") and gui.Enabled and gui.Name ~= GUI_NAME then
                             for _, obj in ipairs(gui:GetDescendants()) do
                                 if obj:IsA("TextButton") or obj:IsA("ImageButton") then
                                     local nameL = obj.Name:lower()
@@ -1646,9 +1668,11 @@ task.spawn(function()
 
                     local batch = (#stopBtns > 0 and stopBtns) or (#claimBtns > 0 and claimBtns) or openBtns
                     for _, btn in ipairs(batch) do
-                        for _, conn in ipairs(getconnections(btn.MouseButton1Click)) do
-                            conn:Fire()
-                        end
+                        pcall(function()
+                            for _, conn in ipairs(getconnections(btn.MouseButton1Click)) do
+                                conn:Fire()
+                            end
+                        end)
                     end
                 end
             end
