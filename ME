@@ -1,0 +1,1259 @@
+if not game:IsLoaded() then game.Loaded:Wait() end 
+task.wait(0.3)
+
+local P = game:GetService("Players")
+local R = game:GetService("RunService")
+local VU = game:GetService("VirtualUser")
+local lp = P.LocalPlayer 
+local PG = lp:WaitForChild("PlayerGui")
+
+local GUI_NAME = "DLIScript"
+local defaultMaxZoom = lp.CameraMaxZoomDistance
+local defaultMinZoom = lp.CameraMinZoomDistance
+
+-- Palet Dark Mode Simple & Elegant (Matte Charcoal + Soft Gold Accent)
+local THEME = {
+    BgMain      = Color3.fromRGB(17, 18, 21),
+    BgHeader    = Color3.fromRGB(23, 25, 29),
+    BgRow       = Color3.fromRGB(26, 28, 33),
+    BgInput     = Color3.fromRGB(14, 15, 18),
+    BgPillOff   = Color3.fromRGB(38, 41, 48),
+    BgPillOn    = Color3.fromRGB(212, 175, 55),
+    BgMini      = Color3.fromRGB(20, 22, 26),
+    Border      = Color3.fromRGB(64, 68, 78),
+    AccentGold  = Color3.fromRGB(218, 184, 92),
+    TextPrimary = Color3.fromRGB(242, 243, 245),
+    TextMuted   = Color3.fromRGB(168, 172, 182),
+    TextDark    = Color3.fromRGB(18, 19, 22),
+    Danger      = Color3.fromRGB(185, 68, 68),
+    Success     = Color3.fromRGB(72, 168, 112),
+    Warning     = Color3.fromRGB(204, 138, 52),
+}
+
+-- Kamus 2 Bahasa (Default: EN)
+local currentLang = "EN"
+local LANG = {
+    ID = {
+        climb       = "Panjat Cepat",
+        fall        = "Jatuh Cepat",
+        souvenir    = "Auto Suvenir",
+        trophy      = "Auto Trofi",
+        farm        = "Auto Farm",
+        afk         = "Anti AFK",
+        zoom        = "Zoom Bebas",
+        redeemMode  = "Mode: Mass Redeemer (Dukung Enter)",
+        placeholder = "Masukkan banyak kode...\n(Gunakan ENTER / Baris Baru per kode)",
+        redeemBtn   = "KLAIM SEMUA KODE",
+        claiming    = "MENGKLAIM (%d KODE)...",
+        done        = "SELESAI!",
+    },
+    EN = {
+        climb       = "Climb Boost",
+        fall        = "Fall Boost",
+        souvenir    = "Auto Souvenir",
+        trophy      = "Auto Trophy",
+        farm        = "Auto Farm",
+        afk         = "Anti AFK",
+        zoom        = "Unlim Zoom",
+        redeemMode  = "Mode: Mass Redeemer (Enter Support)",
+        placeholder = "Enter multiple codes...\n(Use ENTER / New Line per code)",
+        redeemBtn   = "REDEEM ALL CODES",
+        claiming    = "CLAIMING (%d CODES)...",
+        done        = "DONE!",
+    }
+}
+
+local function getGuiParent()
+    pcall(function()
+        local existingPg = PG:FindFirstChild(GUI_NAME)
+        if existingPg then existingPg:Destroy() end
+    end)
+
+    local ok, cg = pcall(function()
+        return (gethui and gethui()) or game:GetService("CoreGui")
+    end)
+    if ok and cg then
+        local existing = cg:FindFirstChild(GUI_NAME)
+        if existing then
+            pcall(function() existing:Destroy() end)
+        end
+        return cg
+    end
+    return PG
+end
+
+local S = Instance.new("ScreenGui")
+S.Name = GUI_NAME
+S.ResetOnSpawn = false
+S.DisplayOrder = 10000
+S.Enabled = true
+pcall(function() S.IgnoreGuiInset = false end)
+
+local parentOk = pcall(function()
+    S.Parent = getGuiParent()
+end)
+if not parentOk or not S.Parent then
+    S.Parent = PG
+end
+
+local function New(cls, prt, props)
+    local inst = Instance.new(cls)
+    for k, v in pairs(props) do
+        pcall(function() inst[k] = v end)
+    end
+    if prt then
+        pcall(function() inst.Parent = prt end)
+    end
+    return inst
+end
+
+local FULL_HEIGHT = 437
+local M = New("Frame", S, {
+    BackgroundColor3 = THEME.BgMain,
+    Position = UDim2.new(0.5, -140, 0.5, -218),
+    Size = UDim2.new(0, 280, 0, FULL_HEIGHT),
+    Active = true,
+    Draggable = true,
+    ZIndex = 2
+})
+New("UICorner", M, {CornerRadius = UDim.new(0, 10)})
+New("UIStroke", M, {Thickness = 1.2, Color = THEME.Border, ApplyStrokeMode = "Border"})
+
+local H = New("Frame", M, {
+    Size = UDim2.new(1, 0, 0, 34),
+    BackgroundColor3 = THEME.BgHeader,
+    BorderSizePixel = 0,
+    ZIndex = 3
+})
+New("UICorner", H, {CornerRadius = UDim.new(0, 10)})
+
+New("Frame", H, {
+    Size = UDim2.new(1, 0, 0, 1),
+    Position = UDim2.new(0, 0, 1, -1),
+    BackgroundColor3 = THEME.Border,
+    BackgroundTransparency = 0.4,
+    BorderSizePixel = 0,
+    ZIndex = 4
+})
+
+local T = New("TextLabel", H, {
+    Size = UDim2.new(0, 82, 1, 0),
+    Position = UDim2.new(0, 12, 0, 0),
+    Text = "DLISCRIPT",
+    TextColor3 = THEME.AccentGold,
+    Font = Enum.Font.GothamBold,
+    TextSize = 11,
+    BackgroundTransparency = 1,
+    TextXAlignment = Enum.TextXAlignment.Left,
+    ZIndex = 4
+})
+
+local X = New("TextButton", H, {
+    Size = UDim2.new(0, 18, 0, 18),
+    Position = UDim2.new(1, -24, 0, 8),
+    BackgroundColor3 = THEME.Danger,
+    Text = "✕",
+    TextColor3 = THEME.TextPrimary,
+    Font = Enum.Font.GothamBold,
+    TextSize = 11,
+    ZIndex = 5
+})
+New("UICorner", X, {CornerRadius = UDim.new(0, 5)})
+X.MouseButton1Click:Connect(function()
+    pcall(function()
+        lp.CameraMaxZoomDistance = defaultMaxZoom
+        lp.CameraMinZoomDistance = defaultMinZoom
+    end)
+    S:Destroy()
+end)
+
+local MinBtn = New("TextButton", H, {
+    Size = UDim2.new(0, 18, 0, 18),
+    Position = UDim2.new(1, -46, 0, 8),
+    BackgroundColor3 = THEME.BgPillOff,
+    Text = "—",
+    TextColor3 = THEME.TextPrimary,
+    Font = Enum.Font.GothamBold,
+    TextSize = 11,
+    ZIndex = 5
+})
+New("UICorner", MinBtn, {CornerRadius = UDim.new(0, 5)})
+
+-- 2 Tombol Bendera Terpisah (EN & ID)
+local FlagEnBtn = New("TextButton", H, {
+    Size = UDim2.new(0, 22, 0, 18),
+    Position = UDim2.new(1, -96, 0, 8),
+    BackgroundColor3 = THEME.BgPillOn,
+    Text = "🇬🇧",
+    TextColor3 = THEME.TextPrimary,
+    Font = Enum.Font.GothamBold,
+    TextSize = 12,
+    ZIndex = 5
+})
+New("UICorner", FlagEnBtn, {CornerRadius = UDim.new(0, 5)})
+
+local FlagIdBtn = New("TextButton", H, {
+    Size = UDim2.new(0, 22, 0, 18),
+    Position = UDim2.new(1, -72, 0, 8),
+    BackgroundColor3 = THEME.BgPillOff,
+    Text = "🇮🇩",
+    TextColor3 = THEME.TextPrimary,
+    Font = Enum.Font.GothamBold,
+    TextSize = 12,
+    ZIndex = 5
+})
+New("UICorner", FlagIdBtn, {CornerRadius = UDim.new(0, 5)})
+
+local Ct = New("Frame", M, {
+    Size = UDim2.new(1, 0, 1, -34),
+    Position = UDim2.new(0, 0, 0, 34),
+    BackgroundTransparency = 1,
+    ZIndex = 3
+})
+
+local isMinimized = false
+MinBtn.MouseButton1Click:Connect(function()
+    isMinimized = not isMinimized
+    Ct.Visible = not isMinimized
+    M.Size = isMinimized and UDim2.new(0, 198, 0, 34) or UDim2.new(0, 280, 0, FULL_HEIGHT)
+    MinBtn.Text = isMinimized and "+" or "—"
+end)
+
+local function setToggleVisual(btn, isOn)
+    if isOn then
+        btn.Text = "ON"
+        btn.BackgroundColor3 = THEME.BgPillOn
+        btn.TextColor3 = THEME.TextDark
+    else
+        btn.Text = "OFF"
+        btn.BackgroundColor3 = THEME.BgPillOff
+        btn.TextColor3 = THEME.TextPrimary
+    end
+end
+
+local function makeRow(name, y)
+    local r = New("Frame", Ct, {
+        Size = UDim2.new(1, -16, 0, 30),
+        Position = UDim2.new(0, 8, 0, y),
+        BackgroundColor3 = THEME.BgRow,
+        ZIndex = 4
+    })
+    New("UICorner", r, {CornerRadius = UDim.new(0, 6)})
+    New("UIStroke", r, {Thickness = 1, Color = THEME.Border, Transparency = 0.55})
+    
+    local lbl = New("TextLabel", r, {
+        Size = UDim2.new(0.45, 0, 1, 0),
+        Position = UDim2.new(0, 9, 0, 0),
+        Text = name,
+        TextColor3 = THEME.TextPrimary,
+        Font = Enum.Font.GothamMedium,
+        BackgroundTransparency = 1,
+        TextXAlignment = Enum.TextXAlignment.Left,
+        TextSize = 10,
+        ZIndex = 5
+    })
+    
+    local b = New("TextButton", r, {
+        Size = UDim2.new(0, 46, 0, 18),
+        Position = UDim2.new(1, -53, 0.5, -9),
+        BackgroundColor3 = THEME.BgPillOff,
+        Text = "OFF",
+        TextColor3 = THEME.TextPrimary,
+        Font = Enum.Font.GothamBold,
+        TextSize = 8,
+        ZIndex = 5
+    })
+    New("UICorner", b, {CornerRadius = UDim.new(0, 9)})
+    return r, b, lbl
+end
+
+local function makeLevelControls(parentRow, initialLevel, onChanged)
+    local currentLv = initialLevel
+
+    local decBtn = New("TextButton", parentRow, {
+        Size = UDim2.new(0, 16, 0, 18),
+        Position = UDim2.new(1, -113, 0.5, -9),
+        BackgroundColor3 = THEME.BgPillOff,
+        Text = "-",
+        TextColor3 = THEME.TextPrimary,
+        Font = Enum.Font.GothamBold,
+        TextSize = 10,
+        ZIndex = 5
+    })
+    New("UICorner", decBtn, {CornerRadius = UDim.new(0, 4)})
+
+    local lvlLabel = New("TextLabel", parentRow, {
+        Size = UDim2.new(0, 30, 0, 18),
+        Position = UDim2.new(1, -95, 0.5, -9),
+        BackgroundTransparency = 1,
+        Text = "Lv." .. currentLv,
+        TextColor3 = THEME.AccentGold,
+        Font = Enum.Font.GothamBold,
+        TextSize = 9,
+        TextXAlignment = Enum.TextXAlignment.Center,
+        ZIndex = 5
+    })
+
+    local incBtn = New("TextButton", parentRow, {
+        Size = UDim2.new(0, 16, 0, 18),
+        Position = UDim2.new(1, -63, 0.5, -9),
+        BackgroundColor3 = THEME.BgPillOff,
+        Text = "+",
+        TextColor3 = THEME.TextPrimary,
+        Font = Enum.Font.GothamBold,
+        TextSize = 10,
+        ZIndex = 5
+    })
+    New("UICorner", incBtn, {CornerRadius = UDim.new(0, 4)})
+
+    decBtn.MouseButton1Click:Connect(function()
+        if currentLv > 1 then
+            currentLv = currentLv - 1
+            lvlLabel.Text = "Lv." .. currentLv
+            if onChanged then onChanged(currentLv) end
+        end
+    end)
+
+    incBtn.MouseButton1Click:Connect(function()
+        if currentLv < 10 then
+            currentLv = currentLv + 1
+            lvlLabel.Text = "Lv." .. currentLv
+            if onChanged then onChanged(currentLv) end
+        end
+    end)
+end
+
+local cActive, flActive, sActive, afkActive, zActive, tActive, fActive = false, false, false, false, false, false, false
+local climbLevel = 5 -- Default level (1-10)
+local fallLevel = 5  -- Default level (1-10)
+local isRedeeming = false
+
+-- Baris 1: Climb Boost (Posisi Y: 5)
+local cRow, cBtn, cLbl = makeRow(LANG[currentLang].climb, 5)
+makeLevelControls(cRow, climbLevel, function(newLv)
+    climbLevel = newLv
+end)
+cBtn.MouseButton1Click:Connect(function()
+    cActive = not cActive
+    setToggleVisual(cBtn, cActive)
+end)
+
+-- Baris 2: Fall Boost (Posisi Y: 39)
+local flRow, flBtn, flLbl = makeRow(LANG[currentLang].fall, 39)
+makeLevelControls(flRow, fallLevel, function(newLv)
+    fallLevel = newLv
+end)
+flBtn.MouseButton1Click:Connect(function()
+    flActive = not flActive
+    setToggleVisual(flBtn, flActive)
+end)
+
+-- Baris 3: Auto Souvenir (Posisi Y: 73)
+local _, sBtn, sLbl = makeRow(LANG[currentLang].souvenir, 73)
+sBtn.MouseButton1Click:Connect(function()
+    sActive = not sActive
+    setToggleVisual(sBtn, sActive)
+end)
+
+-- Baris 4: Auto Trophy (Posisi Y: 107)
+local _, tBtn, tLbl = makeRow(LANG[currentLang].trophy, 107)
+tBtn.MouseButton1Click:Connect(function()
+    tActive = not tActive
+    setToggleVisual(tBtn, tActive)
+end)
+
+-- Baris 5: Auto Farm (Posisi Y: 141)
+local _, fBtn, fLbl = makeRow(LANG[currentLang].farm, 141)
+fBtn.MouseButton1Click:Connect(function()
+    fActive = not fActive
+    setToggleVisual(fBtn, fActive)
+end)
+
+-- Baris 6: Anti AFK (Posisi Y: 175)
+local _, afkBtn, afkLbl = makeRow(LANG[currentLang].afk, 175)
+afkBtn.MouseButton1Click:Connect(function()
+    afkActive = not afkActive
+    setToggleVisual(afkBtn, afkActive)
+end)
+
+-- Baris 7: Unlimited Zoom (Posisi Y: 209)
+local _, zBtn, zLbl = makeRow(LANG[currentLang].zoom, 209)
+zBtn.MouseButton1Click:Connect(function()
+    zActive = not zActive
+    setToggleVisual(zBtn, zActive)
+    pcall(function()
+        if zActive then
+            lp.CameraMaxZoomDistance = math.huge
+            lp.CameraMinZoomDistance = 0.5
+        else
+            lp.CameraMaxZoomDistance = defaultMaxZoom
+            lp.CameraMinZoomDistance = defaultMinZoom
+        end
+    end)
+end)
+
+-- Baris 8: Info Mode Mass Redeemer (Posisi Y: 243)
+local rInfo = New("Frame", Ct, {
+    Size = UDim2.new(1, -16, 0, 28),
+    Position = UDim2.new(0, 8, 0, 243),
+    BackgroundColor3 = THEME.BgRow,
+    ZIndex = 4
+})
+New("UICorner", rInfo, {CornerRadius = UDim.new(0, 6)})
+New("UIStroke", rInfo, {Thickness = 1, Color = THEME.Border, Transparency = 0.55})
+
+local rInfoLbl = New("TextLabel", rInfo, {
+    Size = UDim2.new(1, -18, 1, 0),
+    Position = UDim2.new(0, 9, 0, 0),
+    Text = LANG[currentLang].redeemMode,
+    TextColor3 = THEME.TextMuted,
+    Font = Enum.Font.GothamMedium,
+    BackgroundTransparency = 1,
+    TextXAlignment = Enum.TextXAlignment.Left,
+    TextSize = 9,
+    ZIndex = 5
+})
+
+-- Baris 9: Mass Code Redeemer / Kotak Kode (Posisi Y: 276)
+local rc = New("Frame", Ct, {
+    Size = UDim2.new(1, -16, 0, 118),
+    Position = UDim2.new(0, 8, 0, 276),
+    BackgroundColor3 = THEME.BgRow,
+    ZIndex = 4
+})
+New("UICorner", rc, {CornerRadius = UDim.new(0, 6)})
+New("UIStroke", rc, {Thickness = 1, Color = THEME.Border, Transparency = 0.55})
+
+local cb = New("TextBox", rc, {
+    Size = UDim2.new(1, -14, 0, 74),
+    Position = UDim2.new(0, 7, 0, 7),
+    BackgroundColor3 = THEME.BgInput,
+    Text = "",
+    MultiLine = true,
+    ClearTextOnFocus = false,
+    PlaceholderText = LANG[currentLang].placeholder,
+    PlaceholderColor3 = THEME.TextMuted,
+    TextColor3 = THEME.TextPrimary,
+    Font = Enum.Font.Gotham,
+    TextSize = 9,
+    TextXAlignment = Enum.TextXAlignment.Left,
+    TextYAlignment = Enum.TextYAlignment.Top,
+    ZIndex = 5
+})
+New("UICorner", cb, {CornerRadius = UDim.new(0, 5)})
+New("UIStroke", cb, {Thickness = 1, Color = THEME.Border, Transparency = 0.6})
+
+local rb = New("TextButton", rc, {
+    Size = UDim2.new(1, -14, 0, 24),
+    Position = UDim2.new(0, 7, 1, -31),
+    BackgroundColor3 = THEME.BgPillOn,
+    Text = LANG[currentLang].redeemBtn,
+    TextColor3 = THEME.TextDark,
+    Font = Enum.Font.GothamBold,
+    TextSize = 9,
+    ZIndex = 5
+})
+New("UICorner", rb, {CornerRadius = UDim.new(0, 5)})
+
+-- Fungsi Perbarui Bahasa UI & Status Bendera
+local function updateLanguageUI()
+    local L = LANG[currentLang]
+    FlagEnBtn.BackgroundColor3 = (currentLang == "EN") and THEME.BgPillOn or THEME.BgPillOff
+    FlagIdBtn.BackgroundColor3 = (currentLang == "ID") and THEME.BgPillOn or THEME.BgPillOff
+
+    cLbl.Text = L.climb
+    flLbl.Text = L.fall
+    sLbl.Text = L.souvenir
+    tLbl.Text = L.trophy
+    fLbl.Text = L.farm
+    afkLbl.Text = L.afk
+    zLbl.Text = L.zoom
+    rInfoLbl.Text = L.redeemMode
+    cb.PlaceholderText = L.placeholder
+    if not isRedeeming then
+        rb.Text = L.redeemBtn
+    end
+end
+
+FlagEnBtn.MouseButton1Click:Connect(function()
+    if currentLang ~= "EN" then
+        currentLang = "EN"
+        updateLanguageUI()
+    end
+end)
+
+FlagIdBtn.MouseButton1Click:Connect(function()
+    if currentLang ~= "ID" then
+        currentLang = "ID"
+        updateLanguageUI()
+    end
+end)
+
+rb.MouseButton1Click:Connect(function()
+    if isRedeeming then return end
+    local t = cb.Text
+    if t == "" or t == " " then return end
+    
+    local codes = {}
+    for line in t:gmatch("[^\r\n]+") do
+        local cleanCode = line:match("^%s*(.-)%s*$")
+        if cleanCode ~= "" then
+            table.insert(codes, cleanCode)
+        end
+    end
+    
+    if #codes == 0 then return end
+    
+    task.spawn(function()
+        isRedeeming = true
+        rb.Text = string.format(LANG[currentLang].claiming, #codes)
+        rb.BackgroundColor3 = THEME.Warning
+        rb.TextColor3 = THEME.TextPrimary
+        
+        for _, code in ipairs(codes) do
+            pcall(function()
+                for _, d in ipairs(game:GetDescendants()) do
+                    if d:IsA("RemoteEvent") or d:IsA("RemoteFunction") then
+                        local n = d.Name:lower()
+                        if n:find("code") or n:find("redeem") or n:find("promo") then
+                            if d:IsA("RemoteEvent") then 
+                                d:FireServer(code) 
+                            else 
+                                d:InvokeServer(code) 
+                            end
+                        end
+                    end
+                end
+            end)
+            task.wait(0.25)
+        end
+        
+        rb.Text = LANG[currentLang].done
+        rb.BackgroundColor3 = THEME.Success
+        rb.TextColor3 = THEME.TextPrimary
+        task.wait(1.5)
+        isRedeeming = false
+        rb.Text = LANG[currentLang].redeemBtn
+        rb.BackgroundColor3 = THEME.BgPillOn
+        rb.TextColor3 = THEME.TextDark
+    end)
+end)
+
+local TROPHY_KEYWORDS = { "trophy", "win", "wins", "prize" }
+local PORTAL_BLACKLIST = { "portal", "world", "teleport", "tp", "stage", "zone", "lobby", "tower" }
+local WALL_CLIMB_KEYWORDS = { "wallclimb", "climb", "wall", "ladder" }
+
+local WALK_SPEED = 110              -- Kecepatan jalan ke trophy dan balik ke posisi awal
+local FARM_WALK_SPEED = 65          -- Kecepatan jalan pada step Auto Farm
+local TOP_CUTOFF_MARGIN = 3.5       -- Batas hampir sampai ujung atas wallclimb sebelum dipotong & di-TP ke depan puncak
+local TOP_ADVANCE_OFFSET = 5        -- Jarak maju ke depan ujung atas wallclimb agar mendarat mulus di atas dek
+local TROPHY_OVERSHOOT_OFFSET = 12 -- Jarak lewat ke belakang trophy
+local WALK_OFF_EDGE_DIST = 28       -- Jarak jalan balik melewati titik TP/wallclimb sampai lepas pijakan
+local FALL_START_HEIGHT = 260       -- Ketinggian TP di atas posisi awal (dinaikkan agar tidak terlalu rendah/terhalang)
+local FLOAT_FALL_DURATION = 0.30    -- Durasi fase 1: jatuh awal melayang & pelan sebelum menukik
+local FLOAT_FALL_SPEED = -22        -- Kecepatan jatuh pelan/melayang di fase 1
+local DIVE_FORWARD_OFFSET = 18      -- Offset maju ke arah menukik menuju lantai posisi awal
+local DIVE_SPEED = 195              -- Kecepatan fase 2: menukik (dive) sepanjang arah LookVector
+local PRE_LOOP_DELAY = 0.05         -- Jeda super cepat sebelum memulai loop Auto Trophy
+local LAND_LOOP_DELAY = 2.0         -- Jeda setelah jatuh pada Auto Trophy sebelum masuk loop lagi
+local FARM_LAND_DELAY = 0.5         -- Jeda setelah jatuh sampai lantai pada Auto Farm sebelum loop lagi
+
+local FALL_BOOST_DELAY = 1.0        -- Jeda 1 detik tiap terdeteksi jatuh sebelum Fall Boost aktif
+local MAX_FALL_SPEED = -3500        -- Batas maksimum kecepatan jatuh ke bawah
+
+local initialStartCF = nil          -- Menyimpan posisi awal saat Auto Trophy mulai
+local savedTrophyPos = nil          -- Lokasi trophy disimpan sekali saat scan pertama (tidak scan ulang di loop berikutnya)
+local autoFarmClimbing = false      -- Penanda saat Auto Farm sedang berada di fase panjat wallclimb
+
+local function getRootPart()
+    local ch = lp.Character
+    if not ch then return nil end
+    return ch:FindFirstChild("HumanoidRootPart") or ch:FindFirstChild("MeshRootPart") or ch.PrimaryPart
+end
+
+local function matchesKeywordList(nameLower, list)
+    for _, kw in ipairs(list) do
+        if nameLower:find(kw, 1, true) then
+            return true
+        end
+    end
+    return false
+end
+
+local function isBlacklistedPortal(inst)
+    local cur = inst
+    while cur and cur ~= workspace do
+        local n = cur.Name:lower()
+        for _, bad in ipairs(PORTAL_BLACKLIST) do
+            if n:find(bad, 1, true) then
+                return true
+            end
+        end
+        cur = cur.Parent
+    end
+    return false
+end
+
+-- Scan trophy hanya saat savedTrophyPos belum tersimpan
+local function scanAndSaveTrophyPos(fromPos)
+    if savedTrophyPos then
+        return savedTrophyPos
+    end
+
+    local bestPos = nil
+    local bestDist = math.huge
+    local char = lp.Character
+
+    for _, obj in ipairs(workspace:GetDescendants()) do
+        if char and obj:IsDescendantOf(char) then
+            continue
+        end
+        if isBlacklistedPortal(obj) then
+            continue
+        end
+        if matchesKeywordList(obj.Name:lower(), TROPHY_KEYWORDS) then
+            if obj:IsA("BasePart") and obj.Parent then
+                local d = (obj.Position - fromPos).Magnitude
+                if d < bestDist then
+                    bestDist = d
+                    bestPos = obj.Position
+                end
+            elseif obj:IsA("Model") then
+                for _, desc in ipairs(obj:GetDescendants()) do
+                    if desc:IsA("BasePart") and desc.Parent then
+                        local d = (desc.Position - fromPos).Magnitude
+                        if d < bestDist then
+                            bestDist = d
+                            bestPos = desc.Position
+                        end
+                    end
+                end
+            end
+        end
+    end
+
+    if bestPos then
+        savedTrophyPos = bestPos
+    end
+    return savedTrophyPos
+end
+
+local function findWallClimbPart()
+    local char = lp.Character
+    local bestPart = nil
+    local highestY = -math.huge
+
+    for _, obj in ipairs(workspace:GetDescendants()) do
+        if char and obj:IsDescendantOf(char) then
+            continue
+        end
+        if obj:IsA("BasePart") and obj.Parent then
+            local n = (obj.Name .. " " .. obj.Parent.Name):lower()
+            if matchesKeywordList(n, WALL_CLIMB_KEYWORDS) then
+                local topY = obj.Position.Y + (obj.Size.Y * 0.5)
+                if topY > highestY then
+                    highestY = topY
+                    bestPart = obj
+                end
+            end
+        end
+    end
+
+    return bestPart
+end
+
+local function teleportCharacter(cf, velVec)
+    local ch = lp.Character
+    if not ch then return end
+    local root = getRootPart()
+    local pivoted = pcall(function()
+        ch:PivotTo(cf)
+    end)
+    if not pivoted and root then
+        pcall(function()
+            root.CFrame = cf
+        end)
+    end
+    if root then
+        pcall(function()
+            root.AssemblyAngularVelocity = Vector3.zero
+            root.AssemblyLinearVelocity = velVec or Vector3.zero
+        end)
+    end
+end
+
+-- TP ke depan ujung atas wallPart (logika sama dengan Auto Farm climbWallPart)
+local function tpFrontOfWallTop(wallPart, rt, hm)
+    if not wallPart or not rt then return end
+    local wallTopY = wallPart.Position.Y + (wallPart.Size.Y * 0.5)
+    local lookFlat = Vector3.new(rt.CFrame.LookVector.X, 0, rt.CFrame.LookVector.Z)
+    local forwardDir = (lookFlat.Magnitude > 0.05) and lookFlat.Unit or Vector3.new(0, 0, -1)
+    local frontTopPos = Vector3.new(wallPart.Position.X, wallTopY + 2.5, wallPart.Position.Z) + (forwardDir * TOP_ADVANCE_OFFSET)
+
+    if hm then
+        pcall(function()
+            hm:Move(Vector3.zero, false)
+            hm:ChangeState(Enum.HumanoidStateType.Running)
+        end)
+    end
+    teleportCharacter(CFrame.lookAt(frontTopPos, frontTopPos + forwardDir), Vector3.zero)
+end
+
+local function clearCycleState(hum)
+    local root = getRootPart()
+    pcall(function()
+        if hum then
+            local animator = hum:FindFirstChildOfClass("Animator")
+            if animator then
+                for _, track in ipairs(animator:GetPlayingAnimationTracks()) do
+                    track:Stop(0)
+                end
+            end
+            for _, track in ipairs(hum:GetPlayingAnimationTracks()) do
+                track:Stop(0)
+            end
+            hum.Sit = false
+            hum.PlatformStand = false
+            hum:Move(Vector3.zero, false)
+            hum:ChangeState(Enum.HumanoidStateType.Running)
+        end
+        if root then
+            root.AssemblyAngularVelocity = Vector3.zero
+            root.AssemblyLinearVelocity = Vector3.zero
+        end
+    end)
+end
+
+-- Jalan ke arah target XZ menggunakan Humanoid + velocity
+local function walkTowardXZ(targetPos, hum, maxTime, customSpeed, stopDist)
+    local speed = customSpeed or WALK_SPEED
+    local arrivalRadius = stopDist or 5
+    local deadline = os.clock() + (maxTime or 2.5)
+    local oldWalkSpeed = 16
+    pcall(function()
+        oldWalkSpeed = hum.WalkSpeed
+        hum.WalkSpeed = speed
+    end)
+
+    while (tActive or fActive) and os.clock() < deadline do
+        local root = getRootPart()
+        if not root then break end
+
+        local flatDelta = Vector3.new(targetPos.X - root.Position.X, 0, targetPos.Z - root.Position.Z)
+        if flatDelta.Magnitude <= arrivalRadius then
+            break
+        end
+
+        local dir = flatDelta.Unit
+        pcall(function()
+            local lookAtCF = CFrame.lookAt(root.Position, Vector3.new(targetPos.X, root.Position.Y, targetPos.Z))
+            root.CFrame = root.CFrame:Lerp(lookAtCF, 0.35)
+            root.AssemblyLinearVelocity = Vector3.new(dir.X * speed, root.AssemblyLinearVelocity.Y, dir.Z * speed)
+            hum:Move(dir, false)
+        end)
+        task.wait(0.03)
+    end
+
+    pcall(function()
+        hum:Move(Vector3.zero, false)
+        hum.WalkSpeed = oldWalkSpeed
+    end)
+end
+
+-- Helper panjat wallclimb untuk Auto Farm: memanjat sampai hampir ujung atas, lalu langsung dipotong & di-TP ke depan puncak
+local function climbWallPart(wallPart, hum, trophyPos, startPos, maxTime)
+    if not wallPart or not hum then return end
+    local wallTopY = wallPart.Position.Y + (wallPart.Size.Y * 0.5)
+    local cutoffY = wallTopY - TOP_CUTOFF_MARGIN
+    local deadline = os.clock() + (maxTime or 12)
+    autoFarmClimbing = true
+
+    while fActive and os.clock() < deadline do
+        R.Stepped:Wait()
+        local root = getRootPart()
+        if not root then break end
+
+        if root.Position.Y >= cutoffY then
+            break
+        end
+
+        local toWallFlat = Vector3.new(wallPart.Position.X - root.Position.X, 0, wallPart.Position.Z - root.Position.Z)
+        local pushDir = (toWallFlat.Magnitude > 0.2) and toWallFlat.Unit or root.CFrame.LookVector
+
+        pcall(function()
+            hum:Move(pushDir, false)
+            if hum:GetState() ~= Enum.HumanoidStateType.Climbing and toWallFlat.Magnitude <= 6 then
+                hum:ChangeState(Enum.HumanoidStateType.Climbing)
+            end
+        end)
+    end
+
+    autoFarmClimbing = false
+    pcall(function()
+        hum:Move(Vector3.zero, false)
+        hum:ChangeState(Enum.HumanoidStateType.Running)
+    end)
+
+    -- Step selipan: langsung TP ke depan ujung atas wallclimb dengan velocity nol sebelum lanjut jalan ke trophy
+    local curRoot = getRootPart()
+    if fActive and curRoot then
+        local refTarget = trophyPos or startPos
+        local lookDir = refTarget and Vector3.new(refTarget.X - wallPart.Position.X, 0, refTarget.Z - wallPart.Position.Z) or Vector3.new(0, 0, -1)
+        local forwardDir = (lookDir.Magnitude > 0.05) and lookDir.Unit or Vector3.new(0, 0, -1)
+        local frontTopPos = Vector3.new(wallPart.Position.X, wallTopY + 2.5, wallPart.Position.Z) + (forwardDir * TOP_ADVANCE_OFFSET)
+        teleportCharacter(CFrame.lookAt(frontTopPos, frontTopPos + forwardDir), Vector3.zero)
+    end
+end
+
+-- Step Auto Farm:
+-- Jalan ke wallclimb > Panjat wallclimb sampai hampir puncak > TP ke depan ujung atas wallclimb
+-- > Jalan ke belakang/lewat trophy > Jalan balik terus melewati pijakan sampai jatuh > Menunggu sampai menyentuh lantai > Jeda > Loop
+task.spawn(function()
+    while true do
+        if not fActive then
+            autoFarmClimbing = false
+            task.wait(0.08)
+            continue
+        end
+
+        pcall(function()
+            local root = getRootPart()
+            local hum = lp.Character and lp.Character:FindFirstChildOfClass("Humanoid")
+            if not root or not hum or hum.Health <= 0 then
+                autoFarmClimbing = false
+                task.wait(0.08)
+                return
+            end
+
+            local startPos = root.Position
+            local wallPart = findWallClimbPart()
+            local trophyPos = scanAndSaveTrophyPos(startPos)
+
+            -- Step 1: Jalan ke wallclimb
+            if wallPart then
+                walkTowardXZ(wallPart.Position, hum, 5.0, FARM_WALK_SPEED, 3.5)
+            end
+            if not fActive then autoFarmClimbing = false; return end
+
+            -- Step 2: Panjat wallclimb -> hampir sampai puncak langsung TP ke depan ujung atas wallclimb
+            if wallPart then
+                climbWallPart(wallPart, hum, trophyPos, startPos, 12.0)
+            end
+            if not fActive then return end
+
+            -- Step 3: Jalan ke belakang/lewat trophy
+            if trophyPos then
+                local curRoot = getRootPart()
+                local originFlat = curRoot and curRoot.Position or startPos
+                local toTrophyFlat = Vector3.new(trophyPos.X - originFlat.X, 0, trophyPos.Z - originFlat.Z)
+                local behindOffset = (toTrophyFlat.Magnitude > 0.05) and (toTrophyFlat.Unit * TROPHY_OVERSHOOT_OFFSET) or Vector3.zero
+                local behindTrophyPos = trophyPos + behindOffset
+                walkTowardXZ(behindTrophyPos, hum, 5.0, FARM_WALK_SPEED, 3.0)
+            end
+            if not fActive then return end
+
+            -- Step 4: Jalan balik terus melewati titik TP/wallclimb sampai tidak ada pijakan (jatuh)
+            local curRootBack = getRootPart()
+            if curRootBack then
+                local anchorPos = (wallPart and wallPart.Position) or startPos
+                local backFlat = Vector3.new(anchorPos.X - curRootBack.Position.X, 0, anchorPos.Z - curRootBack.Position.Z)
+                local backDir = (backFlat.Magnitude > 0.05) and backFlat.Unit or Vector3.new(0, 0, 1)
+                local offEdgeTarget = anchorPos + (backDir * WALK_OFF_EDGE_DIST)
+
+                local oldSpeed = 16
+                pcall(function()
+                    oldSpeed = hum.WalkSpeed
+                    hum.WalkSpeed = FARM_WALK_SPEED
+                end)
+
+                local walkDeadline = os.clock() + 6.0
+                while fActive and os.clock() < walkDeadline do
+                    local rNow = getRootPart()
+                    local hNow = lp.Character and lp.Character:FindFirstChildOfClass("Humanoid")
+                    if not rNow or not hNow or hNow.Health <= 0 then break end
+
+                    if hNow.FloorMaterial == Enum.Material.Air then
+                        break
+                    end
+
+                    local remFlat = Vector3.new(offEdgeTarget.X - rNow.Position.X, 0, offEdgeTarget.Z - rNow.Position.Z)
+                    pcall(function()
+                        local lookCF = CFrame.lookAt(rNow.Position, rNow.Position + backDir)
+                        rNow.CFrame = rNow.CFrame:Lerp(lookCF, 0.35)
+                        rNow.AssemblyLinearVelocity = Vector3.new(backDir.X * FARM_WALK_SPEED, rNow.AssemblyLinearVelocity.Y, backDir.Z * FARM_WALK_SPEED)
+                        hNow:Move(backDir, false)
+                    end)
+
+                    if remFlat.Magnitude <= 1.5 then
+                        break
+                    end
+                    task.wait(0.025)
+                end
+
+                pcall(function()
+                    hum.WalkSpeed = oldSpeed
+                end)
+            end
+            if not fActive then return end
+
+            -- Step 5: Menunggu jatuh sampai menyentuh lantai
+            local fallDeadline = os.clock() + 8.0
+            local wasAirborne = false
+            while fActive and os.clock() < fallDeadline do
+                local hNow = lp.Character and lp.Character:FindFirstChildOfClass("Humanoid")
+                if not hNow or hNow.Health <= 0 then break end
+
+                if hNow.FloorMaterial == Enum.Material.Air then
+                    wasAirborne = true
+                elseif wasAirborne and hNow.FloorMaterial ~= Enum.Material.Air then
+                    break
+                end
+                task.wait(0.025)
+            end
+
+            pcall(function()
+                hum:Move(Vector3.zero, false)
+            end)
+            if not fActive then return end
+
+            -- Step 6: Jeda setelah jatuh sampai lantai lalu loop
+            task.wait(FARM_LAND_DELAY)
+        end)
+    end
+end)
+
+-- Step Auto Trophy:
+-- Jeda cepat sebelum loop > Posisi awal > TP wall climb bagian tengah sekejap aja (formalitas) > TP ujung atas wall climb
+-- > Jalan melewati trophy ambil trophy jalan balik ke arah posisi awal
+-- > TP ke atas posisi awal: Fase 1 jatuh melayang pelan -> Fase 2 masuk menukik hingga nabrak lantai posisi awal
+-- > jeda sebelum masuk loop step awal lagi
+task.spawn(function()
+    while true do
+        if not tActive then
+            initialStartCF = nil
+            savedTrophyPos = nil
+            task.wait(0.1)
+            continue
+        end
+
+        task.wait(PRE_LOOP_DELAY)
+        if not tActive then
+            initialStartCF = nil
+            savedTrophyPos = nil
+            continue
+        end
+
+        pcall(function()
+            local root = getRootPart()
+            local hum = lp.Character and lp.Character:FindFirstChildOfClass("Humanoid")
+            if not root or not hum or hum.Health <= 0 then
+                task.wait(0.1)
+                return
+            end
+
+            -- Posisi awal
+            if not initialStartCF then
+                initialStartCF = root.CFrame
+            end
+            local startCF = initialStartCF
+            local startPos = startCF.Position
+
+            clearCycleState(hum)
+
+            -- Scan trophy pertama lalu simpan lokasinya untuk loop berikutnya (tidak scan ulang)
+            local trophyPos = scanAndSaveTrophyPos(startPos)
+            local wallPart = findWallClimbPart()
+
+            -- TP wall climb bagian tengah sekejap aja (formalitas)
+            if wallPart then
+                teleportCharacter(CFrame.new(wallPart.Position), Vector3.zero)
+                task.wait(0.04)
+            end
+            if not tActive then return end
+
+            -- TP ujung atas wall climb
+            if wallPart then
+                local topY = wallPart.Position.Y + (wallPart.Size.Y * 0.5) + 3.2
+                local refPos = trophyPos or startPos
+                local lookDir = Vector3.new(refPos.X - wallPart.Position.X, 0, refPos.Z - wallPart.Position.Z)
+                local advanceVec = (lookDir.Magnitude > 0.05) and (lookDir.Unit * TOP_ADVANCE_OFFSET) or Vector3.zero
+                local topPos = Vector3.new(wallPart.Position.X, topY, wallPart.Position.Z) + advanceVec
+                local topCF = (lookDir.Magnitude > 0.05) and CFrame.lookAt(topPos, topPos + lookDir.Unit) or CFrame.new(topPos)
+                teleportCharacter(topCF, Vector3.zero)
+                task.wait(0.08)
+            end
+            if not tActive then return end
+
+            -- Jalan melewati trophy ambil trophy jalan balik ke arah posisi awal
+            if trophyPos then
+                local curRoot = getRootPart()
+                local originFlat = curRoot and curRoot.Position or startPos
+                local toTrophyFlat = Vector3.new(trophyPos.X - originFlat.X, 0, trophyPos.Z - originFlat.Z)
+                local overshootVec = (toTrophyFlat.Magnitude > 0.05) and (toTrophyFlat.Unit * TROPHY_OVERSHOOT_OFFSET) or Vector3.zero
+                local passThroughTrophyPos = trophyPos + overshootVec
+                walkTowardXZ(passThroughTrophyPos, hum, 2.5)
+                task.wait(0.08)
+            end
+            if not tActive then return end
+
+            walkTowardXZ(startPos, hum, 2.2)
+            if not tActive then return end
+
+            -- TP ke atas posisi awal: Fase 1 jatuh melayang pelan dulu, lalu Fase 2 menukik hingga nabrak lantai
+            local forwardFlat = Vector3.new(startCF.LookVector.X, 0, startCF.LookVector.Z)
+            if forwardFlat.Magnitude < 0.05 and trophyPos then
+                forwardFlat = Vector3.new(trophyPos.X - startPos.X, 0, trophyPos.Z - startPos.Z)
+            end
+            local forwardUnit = (forwardFlat.Magnitude > 0.05) and forwardFlat.Unit or Vector3.new(0, 0, -1)
+
+            local floatOrigin = Vector3.new(startPos.X, startPos.Y + FALL_START_HEIGHT, startPos.Z) - (forwardUnit * DIVE_FORWARD_OFFSET)
+            local floatLookTarget = floatOrigin + (forwardUnit * 12) + Vector3.new(0, -6, 0)
+            local floatCF = CFrame.lookAt(floatOrigin, floatLookTarget)
+            local floatVel = (forwardUnit * 14) + Vector3.new(0, FLOAT_FALL_SPEED, 0)
+
+            pcall(function()
+                hum:Move(Vector3.zero, false)
+                hum:ChangeState(Enum.HumanoidStateType.Freefall)
+            end)
+            teleportCharacter(floatCF, floatVel)
+            task.wait(0.04)
+
+            local floatDeadline = os.clock() + FLOAT_FALL_DURATION
+            while tActive and os.clock() < floatDeadline do
+                local rFloat = getRootPart()
+                local hFloat = lp.Character and lp.Character:FindFirstChildOfClass("Humanoid")
+                if rFloat then
+                    pcall(function()
+                        if hFloat then hFloat:ChangeState(Enum.HumanoidStateType.Freefall) end
+                        rFloat.AssemblyLinearVelocity = floatVel
+                    end)
+                end
+                task.wait(0.02)
+            end
+            if not tActive then return end
+
+            -- Fase 2: paksa masuk menukik (dive) menuju lantai posisi awal
+            local rNow = getRootPart()
+            local divePos = (rNow and rNow.Position) or floatOrigin
+            local aimPoint = Vector3.new(startPos.X, startPos.Y - 8, startPos.Z) + (forwardUnit * DIVE_FORWARD_OFFSET)
+            local diveCF = CFrame.lookAt(divePos, aimPoint)
+            local diveDir = diveCF.LookVector
+            local diveVel = diveDir * DIVE_SPEED
+
+            pcall(function()
+                local hPhase2 = lp.Character and lp.Character:FindFirstChildOfClass("Humanoid")
+                if hPhase2 then
+                    hPhase2:Move(Vector3.zero, false)
+                    hPhase2:ChangeState(Enum.HumanoidStateType.Freefall)
+                end
+            end)
+            teleportCharacter(diveCF, diveVel)
+            task.wait(0.04)
+
+            local diveDeadline = os.clock() + 2.5
+            local leftGround = false
+            while tActive and os.clock() < diveDeadline do
+                local rDive = getRootPart()
+                local hDive = lp.Character and lp.Character:FindFirstChildOfClass("Humanoid")
+                if rDive then
+                    pcall(function()
+                        rDive.CFrame = CFrame.lookAt(rDive.Position, rDive.Position + diveDir)
+                        rDive.AssemblyLinearVelocity = diveVel
+                    end)
+                end
+                if hDive then
+                    if hDive.FloorMaterial == Enum.Material.Air then
+                        leftGround = true
+                    elseif leftGround and hDive.FloorMaterial ~= Enum.Material.Air then
+                        break
+                    end
+                end
+                task.wait(0.02)
+            end
+
+            -- Jeda sebelum masuk loop step awal lagi
+            if tActive then
+                task.wait(LAND_LOOP_DELAY)
+            end
+        end)
+    end
+end)
+
+-- Climb Boost & Fall Boost Loop (Level 1-10)
+local fallStartTime = nil
+local hasTpThisClimb = false
+local cachedClimbWall = nil
+local lastClimbScanClock = 0
+
+local function getCachedClimbWall()
+    if cachedClimbWall and cachedClimbWall.Parent and (os.clock() - lastClimbScanClock) < 2.0 then
+        return cachedClimbWall
+    end
+    lastClimbScanClock = os.clock()
+    cachedClimbWall = findWallClimbPart()
+    return cachedClimbWall
+end
+
+R.Stepped:Connect(function(dt)
+    pcall(function()
+        local ch = lp.Character
+        local rt = ch and (ch:FindFirstChild("HumanoidRootPart") or ch:FindFirstChild("MeshRootPart") or ch.PrimaryPart)
+        local hm = ch and ch:FindFirstChildOfClass("Humanoid")
+        if not rt or not hm then
+            fallStartTime = nil
+            hasTpThisClimb = false
+            return
+        end
+
+        local stepDt = math.min(dt or 0.016, 0.05)
+
+        -- Climb Boost
+        if (cActive or (fActive and autoFarmClimbing)) and hm:GetState() == Enum.HumanoidStateType.Climbing then
+            local currentVel = rt.AssemblyLinearVelocity
+            local totalSpeed = currentVel.Magnitude
+
+            local scaleMultiplier = 3.2 + (climbLevel * 2.4)
+            local targetSpeed = math.max(totalSpeed * scaleMultiplier, climbLevel * 55)
+
+            local nextY = (currentVel.Y >= -2)
+                and math.max(currentVel.Y * scaleMultiplier, targetSpeed)
+                or targetSpeed
+
+            rt.AssemblyLinearVelocity = Vector3.new(currentVel.X * 1.2, nextY, currentVel.Z * 1.2)
+
+            if hm.MoveDirection.Magnitude > 0.05 then
+                local climbStepY = (climbLevel * 1.8) * stepDt * 60
+                rt.CFrame = rt.CFrame + Vector3.new(0, climbStepY, 0)
+            end
+
+            -- Sekali TP ke depan ujung atas wallclimb saat mendekati puncak (sama seperti Auto Farm)
+            if cActive and not fActive then
+                local wallPart = getCachedClimbWall()
+                if wallPart then
+                    local wallTopY = wallPart.Position.Y + (wallPart.Size.Y * 0.5)
+                    local cutoffY = wallTopY - TOP_CUTOFF_MARGIN
+                    if not hasTpThisClimb and rt.Position.Y >= cutoffY then
+                        hasTpThisClimb = true
+                        tpFrontOfWallTop(wallPart, rt, hm)
+                    elseif hasTpThisClimb and rt.Position.Y < (cutoffY - 4) then
+                        hasTpThisClimb = false
+                    end
+                end
+            end
+        else
+            hasTpThisClimb = false
+        end
+
+        -- Fall Boost: berlaku umum untuk semua jatuh/menukik di game setelah jeda 1 detik
+        local isFalling = (hm:GetState() == Enum.HumanoidStateType.Freefall)
+            or (hm.FloorMaterial == Enum.Material.Air and rt.AssemblyLinearVelocity.Y < -1)
+
+        if flActive and isFalling then
+            if not fallStartTime then
+                fallStartTime = os.clock()
+            end
+
+            local totalFallDuration = math.max(0, os.clock() - fallStartTime)
+            if totalFallDuration >= FALL_BOOST_DELAY then
+                local boostMag = math.min(450 + (fallLevel * 280), math.abs(MAX_FALL_SPEED))
+                local fallStepDist = (fallLevel * 2.4) * stepDt * 60
+                local currentVel = rt.AssemblyLinearVelocity
+                local lookVec = rt.CFrame.LookVector
+
+                if lookVec.Y < -0.15 then
+                    local diveAxis = lookVec.Unit
+                    rt.AssemblyLinearVelocity = diveAxis * boostMag
+                    rt.CFrame = rt.CFrame + (diveAxis * fallStepDist)
+                else
+                    local forcedDownY = math.max(-boostMag, MAX_FALL_SPEED)
+                    rt.AssemblyLinearVelocity = Vector3.new(currentVel.X * 1.15, forcedDownY, currentVel.Z * 1.15)
+                    rt.CFrame = rt.CFrame - Vector3.new(0, fallStepDist, 0)
+                end
+            end
+        else
+            fallStartTime = nil
+        end
+    end)
+end)
+
+-- Keep Unlimited Zoom active even if game resets CameraMaxZoomDistance
+task.spawn(function()
+    while task.wait(0.5) do
+        if zActive then
+            pcall(function()
+                if lp.CameraMaxZoomDistance ~= math.huge then
+                    lp.CameraMaxZoomDistance = math.huge
+                end
+            end)
+        end
+    end
+end)
+
+-- Auto Souvenir Smart Sequence Opener (Turbo 0.05s: Stop -> Claim/Close -> Open/Use)
+task.spawn(function()
+    while task.wait(0.05) do
+        pcall(function()
+            if sActive and type(getconnections) == "function" then
+                local pg = lp:FindFirstChild("PlayerGui")
+                if pg then
+                    local stopBtns, claimBtns, openBtns = {}, {}, {}
+                    for _, gui in ipairs(pg:GetChildren()) do
+                        if gui:IsA("ScreenGui") and gui.Enabled and gui.Name ~= GUI_NAME then
+                            for _, obj in ipairs(gui:GetDescendants()) do
+                                if obj:IsA("TextButton") or obj:IsA("ImageButton") then
+                                    local nameL = obj.Name:lower()
+                                    local textL = (obj:IsA("TextButton") and obj.Text:lower()) or ""
+                                    
+                                    if obj.Visible and obj.AbsoluteSize.X > 0 then
+                                        if textL:find("stop") or nameL:find("stop") then
+                                            table.insert(stopBtns, obj)
+                                        elseif textL:find("claim") or textL:find("ok") or textL:find("close") or textL:find("tap") or nameL:find("claim") or nameL:find("close") then
+                                            table.insert(claimBtns, obj)
+                                        elseif nameL:find("souvenir") or nameL:find("box") or textL:find("open") or textL:find("use") then
+                                            table.insert(openBtns, obj)
+                                        end
+                                    end
+                                end
+                            end
+                        end
+                    end
+
+                    local batch = (#stopBtns > 0 and stopBtns) or (#claimBtns > 0 and claimBtns) or openBtns
+                    for _, btn in ipairs(batch) do
+                        pcall(function()
+                            for _, conn in ipairs(getconnections(btn.MouseButton1Click)) do
+                                conn:Fire()
+                            end
+                        end)
+                    end
+                end
+            end
+        end)
+    end
+end)
+
+-- Anti AFK Loop (Klik kanan tiap 10 menit / 600 detik + trigger Idled)
+local function doRightClickAfk()
+    pcall(function()
+        local cam = workspace.CurrentCamera
+        local cf = cam and cam.CFrame or CFrame.new()
+        VU:Button2Down(Vector2.new(0, 0), cf)
+        task.wait(0.15)
+        VU:Button2Up(Vector2.new(0, 0), cf)
+    end)
+end
+
+lp.Idled:Connect(function()
+    if afkActive then
+        doRightClickAfk()
+    end
+end)
+
+task.spawn(function()
+    while true do
+        task.wait(600) -- 600 detik = 10 menit
+        if afkActive then
+            doRightClickAfk()
+        end
+    end
+end)
